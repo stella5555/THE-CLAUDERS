@@ -9,6 +9,10 @@ Label definition (all thresholds come from ``eval/config.py``):
   (never a positive by itself).
 * Unknown (right-censored): open at the final cutoff but ``due_date + DELAY_DAYS >
   FINAL_CUTOFF``.
+* Optional rule switches in ``eval/config.py`` (default off): ``REFINANCED_AS_UNPAID`` (no
+  forced negative for ``Refinanciada``), ``PARTIAL_AS_LATE`` (an installment with a payment plan
+  still in progress is a known positive) and ``MIN_HISTORY_INSTALLMENTS`` (contracts with fewer
+  installments due by the as-of date are excluded).
 * Contract label = 1 if any window installment is a known positive, 0 if every window
   installment is a known negative, otherwise NaN (excluded from training/validation).
 """
@@ -49,7 +53,10 @@ def installment_labels(cuotas: pd.DataFrame, as_of) -> pd.DataFrame:
     lab[completed & reached] = 1.0
     lab[completed & ~reached] = 0.0
     lab[open_past] = 1.0
-    lab[w["is_refinanced"]] = 0.0
+    if config.PARTIAL_AS_LATE:
+        lab[w["installment_plan_ongoing"]] = 1.0
+    if not config.REFINANCED_AS_UNPAID:
+        lab[w["is_refinanced"]] = 0.0
     w["label"] = lab
     return w
 
@@ -65,4 +72,9 @@ def contract_labels(cuotas: pd.DataFrame, as_of) -> pd.Series:
     y = pd.Series(float("nan"), index=g.size().index, name="y")
     y[any_pos] = 1.0
     y[(~any_pos) & all_known] = 0.0
-    return y.dropna()
+    y = y.dropna()
+    if config.MIN_HISTORY_INSTALLMENTS > 0:
+        n_hist = cuotas[cuotas["due_date"] <= pd.Timestamp(as_of).normalize()].groupby(KEY).size()
+        enough = n_hist.reindex(y.index).fillna(0) >= config.MIN_HISTORY_INSTALLMENTS
+        y = y[enough]
+    return y

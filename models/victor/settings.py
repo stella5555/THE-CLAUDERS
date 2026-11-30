@@ -8,9 +8,23 @@ from eval import config
 # Folds: weekly Sundays. The test folds are the shared protocol cutoffs from eval/config.py.
 # Earlier Sundays are used as extra TRAINING-ONLY folds (the GPS data starts 2026-09-01, so
 # 2026-09-20 is the first as-of with a usable 19+ day GPS history).
-TEST_FOLDS = tuple(sorted(config.EXTRA_BACKTEST_CUTOFFS + (config.BACKTEST_CUTOFF,)))
-TRAIN_ONLY_FOLDS = (date(2026, 9, 20), date(2026, 9, 27))
-ALL_FOLDS = tuple(sorted(TRAIN_ONLY_FOLDS + TEST_FOLDS))
+TEST_FOLDS: tuple[date, ...] = ()
+TRAIN_ONLY_FOLDS: tuple[date, ...] = ()
+ALL_FOLDS: tuple[date, ...] = ()
+
+
+def rebuild_folds() -> None:
+    """Recompute the fold dates after a cutoff edit in ``eval/config.py`` (used by the stress
+    harness). The two training-only folds are the Sundays one and two weeks before the first test
+    fold, which reproduces the reference dates for the reference cutoffs."""
+    global TEST_FOLDS, TRAIN_ONLY_FOLDS, ALL_FOLDS
+    TEST_FOLDS = tuple(sorted(config.EXTRA_BACKTEST_CUTOFFS + (config.BACKTEST_CUTOFF,)))
+    first = TEST_FOLDS[0]
+    TRAIN_ONLY_FOLDS = (first - timedelta(days=14), first - timedelta(days=7))
+    ALL_FOLDS = tuple(sorted(TRAIN_ONLY_FOLDS + TEST_FOLDS))
+
+
+rebuild_folds()
 
 SEEDS = (0, 1, 2, 3, 4)
 N_BOOT = 1000
