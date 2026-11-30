@@ -58,3 +58,21 @@ cloudflared tunnel --url http://localhost:8501     # public URL (fictitious data
   the Cloudflare releases page into `~/.local/bin` (no sudo needed).
 
 Tests: `uv run pytest -q tests/test_victor_app.py`.
+
+## Versioning workflow
+
+`victor` is this member's main branch. Every change ships as a numbered version branch cut from it:
+
+| Step | Command / rule |
+|---|---|
+| 1. Start a version | `git switch victor && git pull && git switch -c victor-v00N` (next free number: v001, v002, ...) |
+| 2. Work | Small conventional commits on `victor-v00N` only |
+| 3. Review | Tests green (`uv run pytest -q`), leakage and secret checks, no data or outputs committed |
+| 4. Integrate | Open a PR `victor-v00N` -> `victor`; merge with a merge commit once reviewed |
+| 5. Keep history | Do not delete version branches; each one documents what that version changed (see table below) |
+
+Git cannot hold both `victor` and `victor/v001` (ref conflict), so versions use a hyphen: `victor-v001`.
+
+| Version | Content |
+|---|---|
+| v001 | Delinquency pipeline (payments + GPS features, walk-forward backtest, final payment-only LightGBM, SHAP reasons and actions), RESULTS, Streamlit demo with fictitious clients |
