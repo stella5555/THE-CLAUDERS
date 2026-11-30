@@ -186,15 +186,27 @@ class Portfolio:
         return pd.DataFrame(out).sort_values("shap", key=np.abs, ascending=False).reset_index(drop=True)
 
 
+def predict(cuotas: pd.DataFrame, gps: pd.DataFrame, bundle: ModelBundle,
+            as_of=None) -> tuple[pd.DataFrame, pd.Series]:
+    """Pipeline features and probability of delinquency at ``as_of`` (default: the final cutoff).
+
+    Same code path as ``score``; also used to re-score the portfolio at earlier dates (weekly
+    watchlist, capture curve). Payments are censored at ``as_of`` by ``build_features``."""
+    as_of = pd.Timestamp(config.FINAL_CUTOFF if as_of is None else as_of)
+    with business_rules(bundle.delay_days, bundle.horizon_days):
+        X = build_features(as_of, cuotas, gps)
+        prob = pd.Series(np.clip(np.mean([m.predict_proba(X[bundle.keep])[:, 1] for m in bundle.models], axis=0),
+                                 0, 1), index=X.index)
+    return X, prob
+
+
 def score(cuotas: pd.DataFrame, gps: pd.DataFrame, bundle: ModelBundle,
           top_frac: float = DEFAULT_TOP_FRAC, real: bool = False) -> Portfolio:
     """Features -> probability -> SHAP -> reason codes -> tiers/actions, with the pipeline's code."""
     cutoff = pd.Timestamp(config.FINAL_CUTOFF)
     with business_rules(bundle.delay_days, bundle.horizon_days):
-        X = build_features(cutoff, cuotas, gps)
+        X, prob = predict(cuotas, gps, bundle, cutoff)
         Xk = X[bundle.keep]
-        prob = pd.Series(np.clip(np.mean([m.predict_proba(Xk)[:, 1] for m in bundle.models], axis=0), 0, 1),
-                         index=X.index)
         sv = explain.mean_shap(bundle.models, Xk)
         alerts, long = explain.build_alerts(X, sv, bundle.keep, prob, top_frac)
     return Portfolio(cuotas=cuotas, gps=gps, X=X, prob=prob, shap=sv, keep=bundle.keep, alerts=alerts,
