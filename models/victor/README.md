@@ -123,3 +123,7 @@ Git cannot hold both `victor` and `victor/v001` (ref conflict), so versions use 
 | v001 | Delinquency pipeline (payments + GPS features, walk-forward backtest, final payment-only LightGBM, SHAP reasons and actions), RESULTS, Streamlit demo with fictitious clients |
 | v002 | Kaggle runner notebook pinned to repo versions (`notebooks/victor/`, `scripts/kaggle_release.py`) |
 | v003 | Rule-change robustness: `stress_test.py` harness (16 scenarios on real data), data-dynamics switches in `eval/config.py` (`REFINANCED_AS_UNPAID`, `PARTIAL_AS_LATE`, `MIN_HISTORY_INSTALLMENTS`), automatic exclusion of unobservable folds, robustness section in RESULTS |
+| v004 | Experiments E1-E6 (Day-4, hazard, monotone/tuning, ensemble, robust GPS, calibration) with no adopted change; see `VERSIONS.md` and `uv run python -m models.victor.experiments.run_v004` |
+| v005 | Streamlit "aportes extra" from Mexican comparables: day 1-7 playbook, flexible-fee simulator, WhatsApp templates, rising-risk watchlist, pilot and fairness page |
+
+Every experiment, adopted or rejected, is logged in `VERSIONS.md`.

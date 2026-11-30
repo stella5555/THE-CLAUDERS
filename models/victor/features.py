@@ -33,8 +33,13 @@ GPS_PREFIX = "gps_"
 
 
 # --------------------------------------------------------------------------- payments
-def _payment_features(cuotas: pd.DataFrame, as_of: pd.Timestamp) -> pd.DataFrame:
-    delay = config.DELAY_DAYS
+def censor_history(cuotas: pd.DataFrame, as_of: pd.Timestamp) -> pd.DataFrame:
+    """Installments due on or before ``as_of`` seen exactly as they were known at ``as_of``.
+
+    ``paid`` only if ``completed_date <= as_of``; ``dpd`` is the lateness known at ``as_of``
+    (final ``days_late`` when paid, age of the open installment otherwise, NaN when refinanced).
+    Nothing dated after ``as_of`` is read. Shared by the base and the experimental features.
+    """
     c = cuotas.copy()
     nxt_first = c.groupby(KEY)["first_payment_date"].shift(-1)
     c["refin_asof"] = (c["is_refinanced"] & nxt_first.notna() & (nxt_first <= as_of)
@@ -53,6 +58,13 @@ def _payment_features(cuotas: pd.DataFrame, as_of: pd.Timestamp) -> pd.DataFrame
     if config.PARTIAL_AS_LATE:                                             # in-progress plan = late
         hist.loc[hist["partial_open"], "dpd"] = hist["dpd"].clip(lower=delay)
     hist["split_done"] = hist["paid"] & ((hist["n_payments"] > 1) | hist["is_installment_plan"])
+    return hist
+
+
+def _payment_features(cuotas: pd.DataFrame, as_of: pd.Timestamp) -> pd.DataFrame:
+    delay = config.DELAY_DAYS
+    c = cuotas
+    hist = censor_history(c, as_of)
 
     rows = {}
     for client, g in hist.groupby(KEY, sort=False):
