@@ -59,6 +59,44 @@ def test_findings_numbers_match_results_md():
     assert [v for _, v in findings_data.STICKY] == [3.9, 7.3, 29.1, 68.3]
 
 
+def test_robustness_numbers_match_results_md():
+    text = (REPO / "models" / "victor" / "RESULTS.md").read_text(encoding="utf-8")
+    for phrase in findings_data.ROBUSTNESS_PHRASES:
+        assert phrase in text, phrase
+    rows = {}
+    for line in text.splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if line.startswith("|") and len(cells) == 11:
+            rows[cells[0]] = cells
+    assert len(findings_data.ROBUSTNESS) == findings_data.ROBUSTNESS_SUMMARY["n"] == 16
+    deltas = []
+    for name, model, base, delta in findings_data.ROBUSTNESS:
+        cells = rows[name]
+        assert cells[5] == model and cells[6] == base and cells[7].startswith(delta), name
+        deltas.append(float(delta))
+    s = findings_data.ROBUSTNESS_SUMMARY
+    assert (min(deltas), max(deltas)) == (s["delta_min"], s["delta_max"])
+    secs = [int(rows[n][10]) for n, *_ in findings_data.ROBUSTNESS]
+    assert (min(secs), max(secs)) == tuple(s["adapt_config_s"])
+
+
+def test_hallazgos_headline_is_conservative():
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_file(str(REPO / "models" / "victor" / "app" / "app.py"), default_timeout=300).run()
+    at.session_state["page"] = "5. Hallazgos"
+    at.run()
+    assert not at.exception
+    values = {m.label: m.value for m in at.metric}
+    assert values["recall@20% modelo entregado"] == "0.595"
+    assert values["recall@20% regla de pagos"] == "0.401"
+    assert values["AUC modelo"] == "0.878-0.886"
+    assert values["Precisión@20%"] == "0.83-0.89"
+    caption = " ".join(c.value for c in at.caption)
+    assert "promedio 3 cortes (el del 18 oct es optimista)" in caption and "0.607" in caption
+    assert "Robustez ante cambios de regla" in [h.value for h in at.subheader]
+
+
 def test_real_data_is_off_by_default(monkeypatch):
     monkeypatch.delenv("DEMO_REAL_DATA", raising=False)
     assert not scoring.real_mode_enabled()

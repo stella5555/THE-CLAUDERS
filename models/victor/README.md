@@ -125,5 +125,6 @@ Git cannot hold both `victor` and `victor/v001` (ref conflict), so versions use 
 | v003 | Rule-change robustness: `stress_test.py` harness (16 scenarios on real data), data-dynamics switches in `eval/config.py` (`REFINANCED_AS_UNPAID`, `PARTIAL_AS_LATE`, `MIN_HISTORY_INSTALLMENTS`), automatic exclusion of unobservable folds, robustness section in RESULTS |
 | v004 | Experiments E1-E6 (Day-4, hazard, monotone/tuning, ensemble, robust GPS, calibration) with no adopted change; see `VERSIONS.md` and `uv run python -m models.victor.experiments.run_v004` |
 | v005 | Streamlit "aportes extra" from Mexican comparables: day 1-7 playbook, flexible-fee simulator, WhatsApp templates, rising-risk watchlist, pilot and fairness page |
+| v006 | Polish (UI/docs only): conservative headline figures on the Hallazgos page, rule-change robustness block, page 9 caption fix |
 
 Every experiment, adopted or rejected, is logged in `VERSIONS.md`.
