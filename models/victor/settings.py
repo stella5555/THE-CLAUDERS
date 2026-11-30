@@ -26,6 +26,18 @@ def rebuild_folds() -> None:
 
 rebuild_folds()
 
+DROPPED_FOLDS: tuple[date, ...] = ()
+
+
+def drop_folds(dropped) -> None:
+    """Remove test folds whose labels are not observable under the current rules (they are also
+    left out of the final training set: their few observable contracts would be survivors only)."""
+    global TEST_FOLDS, ALL_FOLDS, DROPPED_FOLDS
+    drop = set(dropped)
+    TEST_FOLDS = tuple(a for a in TEST_FOLDS if a not in drop)
+    ALL_FOLDS = tuple(a for a in ALL_FOLDS if a not in drop)
+    DROPPED_FOLDS = tuple(sorted(drop))
+
 SEEDS = (0, 1, 2, 3, 4)
 N_BOOT = 1000
 TOP_K_PAY = 14        # features kept by in-fold selection, payment-only models

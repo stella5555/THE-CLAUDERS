@@ -172,6 +172,7 @@ def run_scenario(name: str, spec: dict, cuotas, gps, n_boot: int, min_pos: int) 
             settings.TEST_FOLDS = tuple(usable)          # restricted for the walk-forward only
             try:
                 preds = backtest.run_walk_forward(tables, MODELS, verbose=False)
+                purged = backtest.run_walk_forward(tables, [REF, PAY, GPS_VARIANT], purged=True, verbose=False)
             finally:
                 settings.TEST_FOLDS = saved_folds
             frames = [_metric_rows(preds, v, name).assign(variant=v) for v in ("all", "new")]
@@ -182,6 +183,12 @@ def run_scenario(name: str, spec: dict, cuotas, gps, n_boot: int, min_pos: int) 
                 cg = backtest.bootstrap(preds, [PAY, GPS_VARIANT], PAY, v, n_boot)
                 cis[v] = (ci, cg)
             out["folds"], out["diag"] = folds, diag
+            pool = folds[(folds["variant"] == "all") & (folds["fold"] == "pooled")]
+            pick, _ = backtest.choose_model(pool, [n for n in backtest.FINAL_POOL if n in MODELS])
+            out["chosen_model"] = pick
+            if pick != PAY:
+                out["flags"].append(f"MODEL_SWITCH:{pick}")
+            out.update(_purged_summary(purged))
             out.update(_summarise(folds, cis, out))
     except Exception as exc:  # noqa: BLE001 - the harness must report, not die
         out["status"] = "BROKE"
@@ -189,6 +196,25 @@ def run_scenario(name: str, spec: dict, cuotas, gps, n_boot: int, min_pos: int) 
         out["trace"] = traceback.format_exc(limit=3)
     out["seconds"] = round(time.time() - t0, 1)
     return out
+
+
+def _purged_summary(purged: pd.DataFrame) -> dict:
+    """Sensitivity: train only on folds whose labels were fully known at each test as-of."""
+    from . import backtest
+    empty = {"purged_folds": "", "purged_positives": 0}
+    if purged.empty:
+        return empty
+    t = backtest.metrics_table(purged, [REF, PAY, GPS_VARIANT], "all")
+    pooled = t[t["fold"] == "pooled"].set_index("model")
+    if pooled.empty:
+        return empty
+    return {"purged_folds": ";".join(sorted(purged["fold"].dt.date.astype(str).unique())),
+            "purged_positives": int(pooled.loc[PAY, "positives"]),
+            "purged_captured_pay": float(pooled.loc[PAY, "captured"]),
+            "purged_recall_pay": float(pooled.loc[PAY, "recall"]),
+            "purged_recall_base": float(pooled.loc[REF, "recall"]),
+            "purged_recall_gps": float(pooled.loc[GPS_VARIANT, "recall"]),
+            "purged_d_recall_pay_vs_base": float(pooled.loc[PAY, "recall"] - pooled.loc[REF, "recall"])}
 
 
 def _pooled(folds, variant, model):
@@ -302,6 +328,22 @@ def write_summary_md(results: list[dict], path: Path, ref_check: str, n_boot: in
             f"{r['new_d_recall_pay_vs_base']:+.3f} [{r['new_d_recall_pay_ci_lo']:+.3f}, {r['new_d_recall_pay_ci_hi']:+.3f}] | "
             f"{_fmt_rec(r['new_captured_gps'], r['new_positives'], r['new_recall_gps'])} | "
             f"{r['new_auc_pay']:.3f} / {r['new_auc_base']:.3f} |")
+    L += ["", "## Sensibilidad purgada y modelo elegido automaticamente", "",
+          "Purgado = solo entrena con cortes cuyas etiquetas ya se conocian en el corte de prueba (sin informacion del",
+          "futuro). El modelo elegido es el que `backtest.choose_model` entregaria con esa regla (mayor recall pooled",
+          "entre los LightGBM; empates dentro de 1 pp gana el mas simple).", "",
+          "| Escenario | Modelo elegido | Folds purgados | Positivos | Modelo pagos | Baseline | Variante GPS | Δ pagos vs base |",
+          "|---|---|---|---:|---|---|---|---|"]
+    for r in ok:
+        if r["purged_folds"]:
+            n = r["purged_positives"]
+            L.append(f"| {r['scenario']} | {r['chosen_model']} | {r['purged_folds'].replace('2026-', '').replace(';', ', ')} | {n} | "
+                     f"{r['purged_recall_pay']:.3f} ({r['purged_recall_pay'] * n:.0f}/{n}) | "
+                     f"{r['purged_recall_base']:.3f} ({r['purged_recall_base'] * n:.0f}/{n}) | "
+                     f"{r['purged_recall_gps']:.3f} ({r['purged_recall_gps'] * n:.0f}/{n}) | "
+                     f"{r['purged_d_recall_pay_vs_base']:+.3f} |")
+        else:
+            L.append(f"| {r['scenario']} | {r['chosen_model']} | ninguno observable | 0 | | | | |")
     L += ["", "## Folds walk-forward por escenario (variante todos; modelo pagos vs baseline)", "",
           "| Escenario | Corte | Rol | Etiquetados | Positivos | % cuotas sin etiqueta | Modelo pagos | Baseline | Variante GPS | Nota |",
           "|---|---|---|---:|---:|---:|---|---|---|---|"]

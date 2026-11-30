@@ -36,12 +36,28 @@ def load_inputs() -> tuple[pd.DataFrame, pd.DataFrame]:
 
 def build_fold_tables(cuotas: pd.DataFrame, gps: pd.DataFrame) -> dict:
     """as_of -> (X, y) with y NaN-free (unobservable contracts removed)."""
-    tables = {}
+    tables, template = {}, None
     for as_of in settings.ALL_FOLDS:
         y = labels.contract_labels(cuotas, as_of)
+        if y.empty:                       # no contract labelled under the current rules
+            continue
         X = build_features(as_of, cuotas, gps, clients=list(y.index))
         tables[as_of] = (X.loc[y.index], y)
+        template = X.iloc[0:0] if template is None else template
+    for as_of in settings.ALL_FOLDS:
+        if as_of not in tables:
+            tables[as_of] = (template.copy(), pd.Series(dtype="float64", name="y"))
     return tables
+
+
+MIN_OBSERVABLE = 20   # a test fold needs this many known positives AND negatives to be scored
+
+
+def unobservable_test_folds(tables: dict, min_n: int = MIN_OBSERVABLE) -> list:
+    """Test folds whose labels cannot be scored under the current rules (e.g. a threshold larger
+    than what the data snapshot can still show for the last cutoff)."""
+    return [a for a in settings.TEST_FOLDS
+            if int(tables[a][1].sum()) < min_n or int((tables[a][1] == 0).sum()) < min_n]
 
 
 def run_walk_forward(tables: dict, model_names=None, purged: bool = False,
@@ -55,6 +71,8 @@ def run_walk_forward(tables: dict, model_names=None, purged: bool = False,
             continue
         Xtr = pd.concat([tables[a][0] for a in train_folds])
         ytr = pd.concat([tables[a][1] for a in train_folds]).to_numpy().astype(int)
+        if len(Xtr) == 0 or len(set(ytr)) < 2:      # nothing (or one class) to learn from under this rule
+            continue
         Xte, yte = tables[T]
         out = pd.DataFrame({KEY: Xte.index, "fold": pd.Timestamp(T), "y": yte.to_numpy().astype(int)})
         out["had_open_delay"] = (Xte["pay_n_open_ge_delay"].fillna(0) > 0).to_numpy()
@@ -64,6 +82,8 @@ def run_walk_forward(tables: dict, model_names=None, purged: bool = False,
         if verbose:
             print(f"[backtest{' purged' if purged else ''}] fold {T}: train={len(Xtr)} "
                   f"({len(train_folds)} folds) test={len(Xte)} pos={int(yte.sum())}", flush=True)
+    if not rows:
+        return pd.DataFrame(columns=[KEY, "fold", "y", "had_open_delay", *names])
     return pd.concat(rows, ignore_index=True)
 
 
@@ -109,6 +129,8 @@ PROB_MODELS = {n for n, s in SPECS.items() if s.kind != "rule"}
 
 
 def metrics_table(preds: pd.DataFrame, models: list[str], variant: str = "all") -> pd.DataFrame:
+    if preds.empty:                      # no observable fold under the current rules
+        return pd.DataFrame()
     df = preds if variant == "all" else preds[~preds["had_open_delay"]]
     rows = []
     for m in models:
@@ -120,8 +142,9 @@ def metrics_table(preds: pd.DataFrame, models: list[str], variant: str = "all") 
             parts.append((y, s))
             rows.append({"model": m, "fold": fold.date().isoformat(), "variant": variant,
                          **fold_metrics(y, s, m in PROB_MODELS)})
-        rows.append({"model": m, "fold": "pooled", "variant": variant,
-                     **_pooled(parts, m in PROB_MODELS)})
+        if parts:
+            rows.append({"model": m, "fold": "pooled", "variant": variant,
+                         **_pooled(parts, m in PROB_MODELS)})
     return pd.DataFrame(rows)
 
 
@@ -202,8 +225,14 @@ def choose_model(pooled: pd.DataFrame, candidates: list[str], tie_pp: float = TI
 def run_all(n_boot: int = settings.N_BOOT) -> dict:
     cuotas, gps = load_inputs()
     tables = build_fold_tables(cuotas, gps)
+    dropped = unobservable_test_folds(tables)
+    if dropped:
+        print(f"[backtest] WARNING: test fold(s) {[d.isoformat() for d in dropped]} are not observable "
+              "under the current rules and are excluded", flush=True)
+    folds_before = {"all": settings.ALL_FOLDS, "test": settings.TEST_FOLDS}
+    settings.drop_folds(dropped)
     base_rates = {a.isoformat(): {"n": len(tables[a][1]), "positives": int(tables[a][1].sum()),
-                                  "base_rate": float(tables[a][1].mean())} for a in settings.ALL_FOLDS}
+                                  "base_rate": float(tables[a][1].mean())} for a in folds_before["all"]}
     models = list(SPECS)
     preds = run_walk_forward(tables, models)
     out = paths.output_dir()
@@ -232,6 +261,7 @@ def run_all(n_boot: int = settings.N_BOOT) -> dict:
                "tied_models": [m for m in FINAL_POOL if pooled_i.loc[m, "recall"]
                                >= pooled_i.loc[FINAL_POOL, "recall"].max() - TIE_PP],
                "test_folds": [d.isoformat() for d in settings.TEST_FOLDS],
+               "dropped_folds": [d.isoformat() for d in dropped],
                "config": {"DELAY_DAYS": config.DELAY_DAYS, "HORIZON_DAYS": config.HORIZON_DAYS,
                           "TOP_FRAC": config.TOP_FRAC}}
     (out / "backtest_summary.json").write_text(json.dumps(summary, indent=2))
