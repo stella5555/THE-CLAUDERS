@@ -74,7 +74,7 @@ Tests: `uv run pytest -q tests/test_victor_app.py`.
 
 ### Release to Kaggle
 
-`notebooks/victor/runner.ipynb` is a **thin runner**: it clones this public repo at a pinned ref, installs the
+`notebooks/victor/runner.ipynb` is a **thin runner**: it runs this repo at a pinned ref/SHA, installs the
 locked dependencies (`uv sync --frozen`), links the private dataset into the layout the pipeline expects
 (`DATA_DIR/parquet/` + `plantilla_predicciones.csv`), runs `python -m models.victor.run_all --rebuild-gps`,
 validates `submission.csv` against the template (492 rows, columns, `[0, 1]`) and prints aggregate backtest
@@ -86,10 +86,15 @@ rewrites `REPO_REF` / `REPO_SHA` in the notebook's config cell and runs `kaggle 
 Then commit the pin: `chore(victor): pin runner to victor-v00N @ <sha7>`.
 
 - The pin is the exact commit SHA, so what runs on Kaggle is reproducible even if the branch moves.
+- The GitHub repo is private, so Kaggle cannot clone it anonymously: the release script ships the exact commit
+  (`git archive`) as the private dataset `victor123456789/the-clauders-code` (one dataset version per release, message
+  `<branch> @ <sha7>`) and the notebook checks its manifest against the pinned SHA. If the repo is ever made public
+  and that dataset is detached from the kernel, the notebook falls back to `git clone` at the same SHA.
 - The kernel (`victor123456789/the-clauders-victor-pipeline`) is private, needs Internet ON (phone-verified Kaggle
-  account) and the dataset `victor123456789/the-clauders-millennium-hackcis`. Outputs go to `/kaggle/working/outputs`
+  account, for PyPI) and the datasets `victor123456789/the-clauders-millennium-hackcis` (data) and
+  `victor123456789/the-clauders-code` (code). Outputs go to `/kaggle/working/outputs`
   and `/kaggle/working/submission_<version>.csv` and contain row-level data: keep the notebook private.
-- The Kaggle CLI has no version-message option; the pinned SHA is visible in the config cell and the run log.
+- The Kaggle CLI has no kernel version-message option; the pinned SHA is visible in the config cell and the run log.
 - Never commit outputs: the notebook is stored without outputs (`uv run nbstripout notebooks/victor/runner.ipynb`).
 
 Git cannot hold both `victor` and `victor/v001` (ref conflict), so versions use a hyphen: `victor-v001`.

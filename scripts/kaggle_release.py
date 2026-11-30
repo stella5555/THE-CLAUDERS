@@ -8,11 +8,14 @@ Usage (from the repository root, after the version branch is pushed to origin):
 What it does:
   1. resolves the exact commit SHA of ``origin/<branch>`` (the branch must be pushed);
   2. rewrites ``REPO_REF`` / ``REPO_SHA`` in the config cell of ``notebooks/victor/runner.ipynb``;
-  3. pushes the kernel with ``kaggle kernels push`` (unless ``--no-push``);
-  4. optionally polls ``kaggle kernels status`` until the run finishes (``--wait MINUTES``).
+  3. ships that exact commit (``git archive``) as the private dataset ``CODE_DATASET`` with a manifest,
+     because the GitHub repo is private and Kaggle cannot clone it anonymously (the notebook falls back to
+     ``git clone`` when the dataset is not attached, which works for public repos);
+  4. pushes the kernel with ``kaggle kernels push`` (unless ``--no-push``);
+  5. optionally polls ``kaggle kernels status`` until the run finishes (``--wait MINUTES``).
 
-The notebook is only a thin runner: it clones the public repo at that SHA, so the code that runs on
-Kaggle is exactly the code of the version branch. Commit the rewritten notebook afterwards
+The notebook is only a thin runner: it runs the code of that exact SHA, so what executes on Kaggle is
+exactly the code of the version branch. Commit the rewritten notebook afterwards
 ("chore(victor): pin runner to <branch> @ <sha>"). Credentials come from ~/.kaggle (never printed).
 """
 from __future__ import annotations
@@ -24,6 +27,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -33,6 +37,7 @@ CONFIG_TAG = "release-config"
 BRANCH_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 FINAL_STATES = ("complete", "error", "cancel")
+CODE_DATASET = "victor123456789/the-clauders-code"
 
 
 def git(*args: str) -> str:
@@ -81,6 +86,34 @@ def kernel_id(nb_dir: Path) -> str:
     return json.loads((nb_dir / "kernel-metadata.json").read_text(encoding="utf-8"))["id"]
 
 
+def ship_code_dataset(kaggle: str, branch: str, sha: str, timeout_min: float = 10) -> None:
+    """Upload ``git archive <sha>`` + manifest as a private dataset version (create it on first use)."""
+    with tempfile.TemporaryDirectory(prefix="kaggle-code-") as tmp:
+        d = Path(tmp)
+        git("archive", "--format=tar.gz", "-o", str(d / "repo.tar.gz"), sha)
+        (d / "code_manifest.json").write_text(json.dumps({"ref": branch, "sha": sha}) + "\n", encoding="utf-8")
+        (d / "dataset-metadata.json").write_text(json.dumps({
+            "title": "THE CLAUDERS code", "id": CODE_DATASET, "licenses": [{"name": "CC0-1.0"}],
+        }, indent=1) + "\n", encoding="utf-8")
+        exists = subprocess.run([kaggle, "datasets", "status", CODE_DATASET], text=True,
+                                capture_output=True).stdout.strip().lower() in ("ready", "complete")
+        if exists:
+            cmd = [kaggle, "datasets", "version", "-p", str(d), "-m", f"{branch} @ {sha[:7]}"]
+        else:  # private by default
+            cmd = [kaggle, "datasets", "create", "-p", str(d)]
+        subprocess.run(cmd, check=True)
+    deadline = time.time() + timeout_min * 60
+    while True:
+        st = subprocess.run([kaggle, "datasets", "status", CODE_DATASET], text=True,
+                            capture_output=True).stdout.strip().lower()
+        print(f"code dataset status: {st}", flush=True)
+        if st in ("ready", "complete"):
+            return
+        if time.time() > deadline:
+            sys.exit("error: code dataset did not become ready in time")
+        time.sleep(10)
+
+
 def wait_for(kaggle: str, kid: str, minutes: float, poll_s: int = 60) -> str:
     deadline = time.time() + minutes * 60
     while True:
@@ -120,6 +153,7 @@ def main() -> int:
 
     kaggle = kaggle_cmd()
     kid = kernel_id(nb_dir)
+    ship_code_dataset(kaggle, args.branch, sha)
     print(f"pushing {kid} ({args.branch} @ {sha[:7]})")
     subprocess.run([kaggle, "kernels", "push", "-p", str(nb_dir)], check=True)
     print("Next: commit the pin (chore(victor): pin runner to "
