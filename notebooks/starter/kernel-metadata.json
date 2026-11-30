@@ -1,0 +1,15 @@
+{
+ "id": "victor123456789/the-clauders-millennium-starter",
+ "title": "THE CLAUDERS - Millennium starter",
+ "code_file": "the-clauders-starter.ipynb",
+ "language": "python",
+ "kernel_type": "notebook",
+ "is_private": true,
+ "enable_gpu": false,
+ "enable_internet": false,
+ "dataset_sources": [
+  "victor123456789/the-clauders-millennium-hackcis"
+ ],
+ "competition_sources": [],
+ "kernel_sources": []
+}
