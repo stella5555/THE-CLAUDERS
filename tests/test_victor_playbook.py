@@ -83,6 +83,11 @@ def test_real_top20_matches_results_md():
     assert "0.607 (252/415)" in text and "0.390 (162/415)" in text
 
 
+def test_conservative_top20_uses_folds_oct4_oct11():
+    ref = playbook.conservative_top20()
+    assert ref["modelo"] == (172, 289, 0.595) and ref["regla"] == (116, 289, 0.401)
+
+
 def test_contact_list_is_top_n_by_model(portfolio):
     cl = playbook.contact_list(portfolio, 7)
     assert list(cl["Contrato"]) == list(portfolio.alerts["codigo_cliente"].head(7))

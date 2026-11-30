@@ -7,7 +7,7 @@ Everything is a proposal to validate in a pilot: no effect of contact or flexibi
 
 | Piece | Where |
 |---|---|
-| A. Playbook day 1-7: stickiness curve (3.9 / 7.3 / 29.1 / 68.3%), daily ladder ordered by model score, "if I can only contact N contracts" capture curve (model vs payment rule vs random; real backtest 0.607 vs 0.390 at top 20%) | page 6 |
+| A. Playbook day 1-7: stickiness curve (3.9 / 7.3 / 29.1 / 68.3%), daily ladder ordered by model score, "if I can only contact N contracts" capture curve (model vs payment rule vs random; conservative real backtest, folds Oct 4 and 11: 0.595 vs 0.401 at top 20%; pooled 3 folds 0.607 vs 0.390 is secondary) | page 6 |
 | B. Reason -> action map from observable signals only; unobservable causes as an "ask in the contact" checklist | page 6 |
 | C. Flexible-fee simulator with break-even formula `delta* = S*d*w / L` (delay cost is an editable assumption) | page 7 |
 | D. Three WhatsApp templates (day 1-3, day 4, offer), filled per fictitious contract | agent page, page 6 |

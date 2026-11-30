@@ -127,6 +127,15 @@ def real_top20() -> dict[str, tuple[int, int, float]]:
     return {"modelo": rows["Pagos, LightGBM (entregado)"], "regla": rows["Regla de pagos (eval/README)"]}
 
 
+def conservative_top20() -> dict[str, tuple[int, int, float]]:
+    """Headline backtest at the top 20%: folds 2026-10-04 and 2026-10-11 only (RESULTS.md per-fold table).
+
+    Conservative on purpose: the 2026-10-18 fold is the most favourable one, so the pooled figure is secondary."""
+    model, rule = (83 + 89, 142 + 147), (59 + 57, 142 + 147)
+    return {"modelo": (model[0], model[1], round(model[0] / model[1], 3)),
+            "regla": (rule[0], rule[1], round(rule[0] / rule[1], 3))}
+
+
 def contact_list(p: scoring.Portfolio, n: int) -> pd.DataFrame:
     """Who to contact this week with capacity ``n``: top-n by model probability."""
     a = p.alerts.head(int(n))

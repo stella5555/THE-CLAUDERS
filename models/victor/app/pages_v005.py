@@ -119,7 +119,8 @@ def page_playbook(p: scoring.Portfolio, code: str, real: bool) -> None:
     total = len(p.alerts)
     n = st.slider("Contratos que puedo contactar", 1, total, max(1, round(0.2 * total)), key="capacity_n")
     share = n / total
-    ref = playbook.real_top20()
+    ref = playbook.conservative_top20()
+    pooled = playbook.real_top20()
     if real:
         st.info("Modo datos reales: no se recalcula la curva (el modelo guardado se entrenó con esos mismos datos y "
                 "la curva sería optimista). Se muestran solo los agregados del backtest.")
@@ -138,9 +139,10 @@ def page_playbook(p: scoring.Portfolio, code: str, real: bool) -> None:
         st.caption(f"Curva calculada sobre la población FICTICIA ({cc.n_contracts} contratos con etiqueta conocida, "
                    f"{cc.n_positive} atrasos), re-puntuando al {cc.as_of.date()} con el mismo pipeline y comparando con "
                    f"los atrasos que ocurrieron después. Es ilustrativa: la cifra que respalda el pitch es el backtest real.")
-    st.success(f"Backtest real (3 cortes, {ref['modelo'][1]} atrasos), contactando el 20% de los contratos: el modelo cubre "
-               f"**{ref['modelo'][2]:.1%}** ({ref['modelo'][0]}/{ref['modelo'][1]}) frente a **{ref['regla'][2]:.1%}** "
-               f"({ref['regla'][0]}/{ref['regla'][1]}) de la regla de pagos.")
+    st.success(f"Backtest real, cortes 4 y 11 de octubre ({ref['modelo'][1]} atrasos), contactando el 20% de los contratos: "
+               f"el modelo cubre **{ref['modelo'][2]:.1%}** ({ref['modelo'][0]}/{ref['modelo'][1]}) frente a "
+               f"**{ref['regla'][2]:.1%}** ({ref['regla'][0]}/{ref['regla'][1]}) de la regla de pagos (AUC 0.878-0.886). "
+               f"Con los 3 cortes juntos (secundario): {pooled['modelo'][2]:.3f} frente a {pooled['regla'][2]:.3f}.")
     with st.expander(f"Lista de contacto de esta semana: top {n} por el modelo"):
         st.dataframe(_paint(playbook.contact_list(p, n), ["Nivel"]), hide_index=True, width="stretch", height=320)
 
