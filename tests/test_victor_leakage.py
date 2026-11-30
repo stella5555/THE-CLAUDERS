@@ -163,3 +163,113 @@ def test_final_cutoff_features_use_only_prior_gps():
     gps = make_gps([f"unit{i}" for i in range(6)])
     f = features.build_features(config.FINAL_CUTOFF, cuotas, gps)
     assert (f["gps_w7_days_avail"] == 7).all()
+
+
+# ----------------------------------------------------------------------------- v004 experiments
+from models.victor.experiments import extra_features as xf  # noqa: E402
+from models.victor.experiments import variants as xv  # noqa: E402
+
+
+def _contract(code: str, delays: list, first_due="2026-09-06", open_last=False) -> pd.DataFrame:
+    """Weekly installments for one contract; ``delays[i]`` days late. ``open_last`` leaves the last
+    one unpaid at AS_OF (it is paid 10 days after AS_OF in the 'future')."""
+    rows = []
+    for i, dly in enumerate(delays):
+        due = pd.Timestamp(first_due) + pd.Timedelta(days=7 * i)
+        last_open = open_last and i == len(delays) - 1
+        done = AS_OF + pd.Timedelta(days=10) if last_open else due + pd.Timedelta(days=int(dly))
+        rows.append(_row(due, client_code=code, unit_code="unit0", completed_date=done, first_payment_date=done,
+                         days_late=float((done - due).days), days_to_first_payment=float((done - due).days),
+                         n_payments=1))
+    return pd.DataFrame(rows)
+
+
+def test_day4_features_hand_computed():
+    # dpd as known at AS_OF: [0, 5, 4, 8, 2, 7]; the last one is open (age 7), paid 10 days later
+    c = _contract("C0", [0, 5, 4, 8, 2, 7], open_last=True)
+    f = xf.day4_features(c, AS_OF).loc["C0"]
+    assert f["d4_n_4to6"] == 2 and f["d4_n_ge4"] == 4
+    assert f["d4_share_ge4"] == pytest.approx(4 / 6)
+    assert f["d4_last_ge4"] == 1 and f["d4_n_ge4_last4"] == 3
+    assert f["d4_streak_ge4_max"] == 3 and f["d4_streak_ge4_now"] == 1
+    assert f["d4_streak_late_max"] == 5 and f["d4_streak_late_now"] == 5
+    assert f["d4_open_n_ge4"] == 1 and f["d4_open_max_4to6"] == 0
+
+
+def test_day4_open_installment_age_is_what_counts_not_the_later_payment():
+    due = AS_OF - pd.Timedelta(days=5)
+    done = AS_OF + pd.Timedelta(days=20)
+    one = pd.DataFrame([_row(due, completed_date=done, first_payment_date=done, days_late=25.0)])
+    f = xf.day4_features(one, AS_OF).loc["C0"]
+    assert f["d4_open_max_4to6"] == 1 and f["d4_n_4to6"] == 1 and f["d4_n_ge4"] == 1
+
+
+def test_hazard_table_counts_only_outcomes_known_at_as_of():
+    # on time -> 10 days late (known positive) ; 10 days late -> open aged 3 (outcome unknown: skipped)
+    d = pd.Timestamp("2026-10-01")
+    rows = [_row(d, completed_date=d, days_late=0.0),
+            _row(d + pd.Timedelta(days=7), completed_date=d + pd.Timedelta(days=17), days_late=10.0)]
+    due3 = AS_OF - pd.Timedelta(days=3)
+    rows.append(_row(due3, completed_date=AS_OF + pd.Timedelta(days=9), days_late=12.0))
+    hist = xf.censor_history(pd.DataFrame(rows), AS_OF)
+    t = xf.HazardTable.fit(hist)
+    assert (t.n1 == [1, 0, 0, 0]).all() and (t.k1 == [1, 0, 0, 0]).all()
+
+
+def test_extra_features_ignore_everything_after_as_of():
+    cuotas, gps = make_cuotas(), make_gps([f"unit{i}" for i in range(6)])
+    base = features.build_features(AS_OF, cuotas, gps)
+    ex = xf.extra_features(AS_OF, cuotas, gps, base)
+    assert set(ex.columns) >= set(xf.D4_COLUMNS + xf.HAZ_COLUMNS + xf.GX_COLUMNS + xf.GXI_COLUMNS)
+    cuotas2 = perturb_future(cuotas, AS_OF)
+    base2 = features.build_features(AS_OF, cuotas2, gps)
+    pd.testing.assert_frame_equal(ex, xf.extra_features(AS_OF, cuotas2, gps, base2))
+    junk = gps.copy()
+    future = junk["date"] >= AS_OF
+    for col in junk.columns.difference(["unit_code", "date", "has_signal"]):
+        junk.loc[future, col] = 1e6
+    junk.loc[future, "has_signal"] = True
+    pd.testing.assert_frame_equal(ex, xf.extra_features(AS_OF, cuotas, junk, base))
+
+
+def test_hazard_features_do_not_depend_on_which_contracts_have_a_label():
+    cuotas, gps = make_cuotas(), make_gps([f"unit{i}" for i in range(6)])
+    all_f = features.build_features(AS_OF, cuotas, gps)
+    subset = ["C1", "C4"]
+    sub_f = features.build_features(AS_OF, cuotas, gps, clients=subset)
+    a = xf.extra_features(AS_OF, cuotas, gps, all_f).loc[subset, xf.HAZ_COLUMNS]
+    b = xf.extra_features(AS_OF, cuotas, gps, sub_f, clients=subset)[xf.HAZ_COLUMNS]
+    pd.testing.assert_frame_equal(a, b)
+
+
+def test_gps_robust_sudden_stop_uses_signal_days_only():
+    gps = make_gps(["unit0"])
+    gps["has_signal"] = True
+    gps["km"] = 100.0
+    stop = gps["date"].isin(pd.date_range(AS_OF - pd.Timedelta(days=4), periods=3))   # last 4..2 days back
+    last = gps["date"] == AS_OF - pd.Timedelta(days=1)
+    gps.loc[stop | last, "km"] = 2.0                                                 # signal but not driving
+    units = pd.Series({"C0": "unit0"})
+    r = xf.gps_robust_features(gps, AS_OF, units).loc["C0"]
+    assert r["gx_stop_run"] == 4 and r["gx_sudden_stop"] == 1.0
+    gps.loc[gps["date"] >= AS_OF - pd.Timedelta(days=4), ["has_signal", "km"]] = [False, np.nan]
+    r2 = xf.gps_robust_features(gps, AS_OF, units).loc["C0"]
+    assert r2["gx_stop_run"] == 0 and r2["gx_sudden_stop"] == 0.0       # no signal is not inactivity
+    assert r2["gx_nosig_w7"] == pytest.approx(4 / 7)
+
+
+def test_inner_validation_folds_are_strictly_later_than_their_training_folds():
+    mk = lambda d: (pd.Timestamp(d), pd.DataFrame({"a": [1.0]}), pd.Series([1.0]))  # noqa: E731
+    train = [mk("2026-09-20"), mk("2026-09-27"), mk("2026-10-04")]
+    splits = list(xv.inner_splits(train))
+    assert len(splits) == 2
+    for tr, val in splits:
+        assert all(t[0] < val[0] for t in tr)
+
+
+def test_monotone_sign_map_only_names_real_features():
+    cuotas, gps = make_cuotas(), make_gps([f"unit{i}" for i in range(6)])
+    base = features.build_features(AS_OF, cuotas, gps)
+    ex = xf.extra_features(AS_OF, cuotas, gps, base)
+    known = set(base.columns) | set(ex.columns)
+    assert set(xv.MONO_SIGNS) <= known

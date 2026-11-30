@@ -103,3 +103,6 @@ Git cannot hold both `victor` and `victor/v001` (ref conflict), so versions use 
 |---|---|
 | v001 | Delinquency pipeline (payments + GPS features, walk-forward backtest, final payment-only LightGBM, SHAP reasons and actions), RESULTS, Streamlit demo with fictitious clients |
 | v002 | Kaggle runner notebook pinned to repo versions (`notebooks/victor/`, `scripts/kaggle_release.py`) |
+| v004 | Experiments E1-E6 (Day-4, hazard, monotone/tuning, ensemble, robust GPS, calibration) with no adopted change; see `VERSIONS.md` and `uv run python -m models.victor.experiments.run_v004` |
+
+Every experiment, adopted or rejected, is logged in `VERSIONS.md`.
