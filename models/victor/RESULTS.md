@@ -1,0 +1,187 @@
+# Resultados: Victor / pipeline pagos + GPS (LightGBM, backtest walk-forward)
+
+Este archivo se genera con `uv run python -m models.victor.run_all`; solo contiene métricas agregadas y hallazgos genéricos
+(sin códigos de cliente ni de unidad, sin datos fila a fila, sin coordenadas).
+
+## Resumen
+
+| Campo | Valor |
+|---|---|
+| Autor / rama | Victor / `victor` |
+| Fecha | 2026-11-29 |
+| Commit | `78d5b1a` (commit con el codigo del pipeline) |
+| Notebook / script | `models/victor/` (paquete; comando unico: `uv run python -m models.victor.run_all`) |
+| Versión del dataset Kaggle | 2 |
+| Modelo entregado | Pagos, LightGBM |
+
+## Modelo
+
+- Algoritmo e hiperparámetros clave: LightGBM muy regularizado (160 arboles,
+  learning_rate 0.03, 4 hojas, profundidad máxima
+  3, min_child_samples 40, subsample
+  0.7, colsample 0.6, lambda L2
+  20.0), promedio de 5 semillas. Selección de variables dentro del fold
+  de entrenamiento (top 14 por ganancia en modelos de pagos, top 22 en los demas). También se
+  evaluan regresión logística (winsorizada, estandarizada, C=0.1) y la regla determinista de `eval/README.md`.
+- Como se maneja "sin señal GPS" (no es 0 km): la agregación diaria produce una fila por unidad y día incluso sin
+  reportes (`has_signal = False`, métricas en NULL). Los promedios de uso se calculan solo sobre días CON señal y la
+  cobertura se modela explicitamente (share de días sin señal, racha más larga sin señal, días desde la última señal,
+  días disponibles en la ventana).
+- Como se trata `Refinanciada` (no es impaga): nunca es etiqueta positiva por si sola (etiqueta 0) y como feature
+  solo se reconoce cuando la cuota siguiente ya tenía un pago al corte; no cuenta como atraso.
+- Etiqueta: contrato = 1 si alguna cuota que vence en (corte, corte + 14] llega a 7+ días de atraso
+  (completada con atraso >= umbral, o abierta al 2026-11-01 con vencimiento + umbral <= 2026-11-01); 0 si todas
+  son negativas conocidas; contratos con cuotas de etiqueta desconocida (censura) se excluyen.
+- Distancia diaria: suma de deltas positivos del odómetro entre puntos consecutivos, descartando saltos físicamente
+  imposibles (> 130 km/h por el tiempo transcurrido + 3 km) y reinicios; si no hay odómetro o el día supera
+  1000 km, se usa la suma de `distance_km` de los segmentos de conducción. "En movimiento" = velocidad > 3 km/h
+  (`ignition` no se usa por ser poco confiable). Conducción nocturna = 22:00-05:00 hora de Lima.
+
+## Features
+
+| Grupo | Features | Ventana | Usa GPS / pagos |
+|---|---|---|---|
+| Atraso vigente | cuotas abiertas, antigüedad máxima y suma de atraso de cuotas abiertas, abiertas con 7+ días | al corte | pagos |
+| Historial de atraso | media/max/desv. de atraso, share de cuotas con >= 1 y >= 7 días, cuotas tardías en las últimas 4, semanas desde el último pago a tiempo | histórico al corte | pagos |
+| Tendencia de pago | último atraso, último - media, diferencia de las dos últimas, media de las 3 últimas | histórico al corte | pagos |
+| Forma de pago | días hasta el primer pago (media/max/último), pagos parciales abiertos, cuotas fraccionadas completadas, pagos adelantados de la ventana, día de vencimiento | al corte | pagos |
+| Uso del vehículo | km/día, horas de conducción, horas activas, viajes, días trabajados, velocidad, ralentí, horario | 7, 14 y 28 días previos (días con señal) | GPS |
+| Cambio de uso | cociente últimos 7 días / 3 semanas previas (km, horas, viajes, días trabajados), 14 vs 14, 3 vs 28 | 7 vs 21, 14 vs 14, 3 vs 28 | GPS |
+| Cobertura | share de días sin señal, racha sin señal, días desde la última señal, banderas de disponibilidad | 7, 14 y 28 días | GPS |
+| Conducción | eventos bruscos por 100 km, share nocturno, velocidad máxima, eventos del dispositivo (manipulacion, bateria) | 7, 14 y 28 días | GPS |
+
+Confirmación de corte temporal (ninguna feature usa información posterior al corte): [x] sí. Pagos censurados al
+as-of (una cuota completada despues del corte cuenta como abierta; `n_payments` no se usa); GPS solo de los días
+anteriores al as-of. Tests en `tests/test_victor_leakage.py`.
+
+## Validación (protocolo de `eval/README.md`)
+
+Walk-forward: cada corte de prueba se entrena solo con cortes anteriores (los dos domingos de septiembre
+2026-09-20, 2026-09-27 se usan solo para entrenar). Nunca KFold aleatorio.
+
+| Corte (as-of) | Rol | Contratos con etiqueta | Positivos | Tasa base | recall@20% máximo posible |
+|---|---|---:|---:|---:|---:|
+| 2026-09-20 | solo entrenamiento | 498 | 137 | 0.275 |  |
+| 2026-09-27 | solo entrenamiento | 498 | 141 | 0.283 |  |
+| 2026-10-04 | prueba | 498 | 142 | 0.285 | 0.704 |
+| 2026-10-11 | prueba | 498 | 147 | 0.295 | 0.680 |
+| 2026-10-18 | prueba | 404 | 126 | 0.312 | 0.643 |
+
+### Tabla del template (modelo entregado vs baseline de pagos del equipo)
+
+| Corte | Variante | recall@top20% modelo | recall@top20% baseline pagos (regla) | Mejora | AUC modelo | AUC baseline |
+|---|---|---:|---:|---:|---:|---:|
+| 2026-10-18 | todos | 0.635 (80/126) | 0.365 (46/126) | +0.270 | 0.951 | 0.827 |
+| 2026-10-18 | solo atrasos nuevos | 0.762 (48/63) | 0.667 (42/63) | +0.095 | 0.919 | 0.880 |
+| 2026-10-11 | todos | 0.605 (89/147) | 0.388 (57/147) | +0.218 | 0.886 | 0.799 |
+| 2026-10-11 | solo atrasos nuevos | 0.628 (49/78) | 0.577 (45/78) | +0.051 | 0.831 | 0.821 |
+| 2026-10-04 | todos | 0.585 (83/142) | 0.415 (59/142) | +0.169 | 0.878 | 0.816 |
+| 2026-10-04 | solo atrasos nuevos | 0.659 (54/82) | 0.604 (50/82) | +0.055 | 0.849 | 0.842 |
+| pooled | todos | 0.607 (252/415) | 0.390 (162/415) | +0.217 | 0.904 | 0.814 |
+| pooled | solo atrasos nuevos | 0.677 (151/223) | 0.612 (136/223) | +0.065 | 0.862 | 0.846 |
+
+### Comparación de modelos (pooled, todos los atrasos)
+
+| Modelo | Capturados / positivos | recall@top20% [IC95%] | precisión@20% | lift@20% | AUC [IC95%] | Δ recall vs pagos-LightGBM [IC95%] |
+|---|---:|---:|---:|---:|---:|---:|
+| Regla de pagos (eval/README) | 162 / 415 | 0.390 [0.327, 0.448] | 0.577 | 1.94 | 0.814 [0.777, 0.848] | -0.217 [-0.286, -0.159] |
+| Pagos, regresión logística | 251 / 415 | 0.605 [0.547, 0.669] | 0.893 | 3.01 | 0.902 [0.872, 0.929] | -0.002 [-0.020, 0.014] |
+| Pagos, LightGBM | 252 / 415 | 0.607 [0.547, 0.672] | 0.897 | 3.03 | 0.904 [0.874, 0.930] | ref. |
+| Solo GPS, regresión logística | 111 / 415 | 0.267 [0.225, 0.314] | 0.395 | 1.33 | 0.633 [0.591, 0.680] | -0.340 [-0.413, -0.267] |
+| Solo GPS, LightGBM | 140 / 415 | 0.337 [0.296, 0.386] | 0.498 | 1.68 | 0.682 [0.639, 0.726] | -0.270 [-0.337, -0.204] |
+| Pagos + GPS (solo cambio/cobertura), LightGBM | 251 / 415 | 0.605 [0.547, 0.669] | 0.893 | 3.01 | 0.905 [0.876, 0.932] | -0.002 [-0.012, 0.007] |
+| Pagos + GPS, regresión logística | 257 / 415 | 0.619 [0.547, 0.680] | 0.915 | 3.09 | 0.906 [0.877, 0.933] | +0.012 [-0.013, 0.025] |
+| Pagos + GPS, LightGBM | 252 / 415 | 0.607 [0.548, 0.674] | 0.897 | 3.03 | 0.910 [0.883, 0.934] | +0.000 [-0.008, 0.012] |
+
+IC95% por bootstrap sobre contratos (1000 remuestreos, un contrato lleva todas sus filas de cortes).
+
+### Comparación de modelos (pooled, solo atrasos nuevos)
+
+Excluye contratos que ya tenian una cuota abierta con 7+ días de atraso al corte.
+
+| Modelo | Capturados / positivos | recall@top20% [IC95%] | precisión@20% | lift@20% | AUC [IC95%] | Δ recall vs pagos-LightGBM [IC95%] |
+|---|---:|---:|---:|---:|---:|---:|
+| Regla de pagos (eval/README) | 136 / 223 | 0.612 [0.548, 0.698] | 0.632 | 3.04 | 0.846 [0.799, 0.885] | -0.065 [-0.114, -0.009] |
+| Pagos, regresión logística | 152 / 223 | 0.682 [0.612, 0.749] | 0.704 | 3.39 | 0.860 [0.810, 0.901] | +0.004 [-0.025, 0.032] |
+| Pagos, LightGBM | 151 / 223 | 0.677 [0.607, 0.750] | 0.699 | 3.37 | 0.862 [0.816, 0.903] | ref. |
+| Solo GPS, regresión logística | 58 / 223 | 0.260 [0.189, 0.321] | 0.269 | 1.29 | 0.599 [0.548, 0.656] | -0.417 [-0.516, -0.326] |
+| Solo GPS, LightGBM | 76 / 223 | 0.341 [0.278, 0.406] | 0.352 | 1.69 | 0.665 [0.616, 0.717] | -0.336 [-0.426, -0.246] |
+| Pagos + GPS (solo cambio/cobertura), LightGBM | 151 / 223 | 0.677 [0.609, 0.752] | 0.699 | 3.37 | 0.863 [0.817, 0.903] | +0.000 [-0.017, 0.030] |
+| Pagos + GPS, regresión logística | 151 / 223 | 0.677 [0.608, 0.745] | 0.699 | 3.37 | 0.866 [0.819, 0.907] | +0.000 [-0.031, 0.031] |
+| Pagos + GPS, LightGBM | 151 / 223 | 0.677 [0.616, 0.755] | 0.699 | 3.37 | 0.873 [0.831, 0.912] | +0.000 [-0.018, 0.035] |
+
+### recall@top20% por corte (capturados / positivos)
+
+| Modelo | 2026-10-04 | 2026-10-11 | 2026-10-18 | pooled |
+|---|---:|---:|---:|---:|
+| Regla de pagos (eval/README) | 0.415 (59/142) | 0.388 (57/147) | 0.365 (46/126) | 0.390 (162/415) |
+| Pagos, regresión logística | 0.577 (82/142) | 0.612 (90/147) | 0.627 (79/126) | 0.605 (251/415) |
+| Pagos, LightGBM | 0.585 (83/142) | 0.605 (89/147) | 0.635 (80/126) | 0.607 (252/415) |
+| Solo GPS, regresión logística | 0.289 (41/142) | 0.259 (38/147) | 0.254 (32/126) | 0.267 (111/415) |
+| Solo GPS, LightGBM | 0.373 (53/142) | 0.306 (45/147) | 0.333 (42/126) | 0.337 (140/415) |
+| Pagos + GPS (solo cambio/cobertura), LightGBM | 0.585 (83/142) | 0.599 (88/147) | 0.635 (80/126) | 0.605 (251/415) |
+| Pagos + GPS, regresión logística | 0.599 (85/142) | 0.639 (94/147) | 0.619 (78/126) | 0.619 (257/415) |
+| Pagos + GPS, LightGBM | 0.585 (83/142) | 0.612 (90/147) | 0.627 (79/126) | 0.607 (252/415) |
+
+### AUC por corte
+
+| Modelo | 2026-10-04 | 2026-10-11 | 2026-10-18 | pooled |
+|---|---:|---:|---:|---:|
+| Regla de pagos (eval/README) | 0.816 | 0.799 | 0.827 | 0.814 |
+| Pagos, regresión logística | 0.877 | 0.884 | 0.951 | 0.902 |
+| Pagos, LightGBM | 0.878 | 0.886 | 0.951 | 0.904 |
+| Solo GPS, regresión logística | 0.629 | 0.634 | 0.638 | 0.633 |
+| Solo GPS, LightGBM | 0.705 | 0.658 | 0.683 | 0.682 |
+| Pagos + GPS (solo cambio/cobertura), LightGBM | 0.874 | 0.890 | 0.951 | 0.905 |
+| Pagos + GPS, regresión logística | 0.878 | 0.893 | 0.954 | 0.906 |
+| Pagos + GPS, LightGBM | 0.882 | 0.894 | 0.956 | 0.910 |
+
+### Sensibilidad: entrenamiento purgado (sin etiquetas del futuro)
+
+Solo se entrena con cortes cuyas etiquetas ya eran completamente conocidas en la fecha de prueba (corte + 14 + 7 días).
+Con muy poco entrenamiento los modelos se mantienen: el resultado no depende de esa filtración suave.
+
+| Modelo | 2026-10-11 | 2026-10-18 | pooled |
+|---|---:|---:|---:|
+| Regla de pagos (eval/README) | 0.388 / AUC 0.799 | 0.365 / AUC 0.827 | 0.377 / AUC 0.813 |
+| Pagos, regresión logística | 0.605 / AUC 0.880 | 0.627 / AUC 0.945 | 0.615 / AUC 0.910 |
+| Pagos, LightGBM | 0.612 / AUC 0.876 | 0.619 / AUC 0.943 | 0.615 / AUC 0.910 |
+| Solo GPS, LightGBM | 0.313 / AUC 0.624 | 0.278 / AUC 0.614 | 0.297 / AUC 0.618 |
+| Pagos + GPS (solo cambio/cobertura), LightGBM | 0.612 / AUC 0.883 | 0.619 / AUC 0.946 | 0.615 / AUC 0.915 |
+| Pagos + GPS, LightGBM | 0.612 / AUC 0.888 | 0.627 / AUC 0.947 | 0.619 / AUC 0.917 |
+
+## Explicación para cobranzas
+
+- Señales principales (en lenguaje de negocio): atraso vigente de cuotas abiertas, historial de demora al pagar y
+  empeoramiento reciente. Contratos en los que cada familia aparece entre sus 3 motivos: historial de atrasos y demora al pagar: 62% de los contratos; empeoramiento reciente: 50% de los contratos; cuotas abiertas / atraso vigente: 50% de los contratos.
+- Motivo y acción de cobranza propuestos por alerta: motivos desde los 3 mayores aportes SHAP positivos (TreeExplainer,
+  promedio de semillas), uno por familia, redactados en español; la acción sale de la familia de mayor prioridad
+  y el tier (alto = top 20%, medio hasta 50%, bajo = resto: {'bajo': 246, 'medio': 147, 'alto': 99}). Banderas de contexto GPS
+  (uso cayó >= 40% o >= 2 días sin señal, fuera del score): cobertura GPS: 0.8%; uso del vehículo (GPS): 3.9%. Las acciones son recomendaciones: ninguna
+  sanción sin revisión humana.
+
+## Notas
+
+- **Hipótesis (usa el GPS antes del atraso): parcialmente respaldada, sin valor predictivo incremental.** En cuotas con
+  7+ días de atraso el uso diario fue 11 pp menor en la semana previa al vencimiento
+  (IC95% [-0.221, +0.022]) y 16 pp menor en la semana del vencimiento
+  (IC95% [-0.322, -0.018]): la caída es más simultánea que anticipada. AUC
+  univariado del cambio de km (7 vs 21 días) = 0.474 [0.444, 0.497]. Bandera "uso cayó >= 30%":
+  tasa de atraso 36.8% vs 27.9%. Agregar GPS al modelo de pagos cambia el recall@20% pooled en
+  +0.000 (IC95% [-0.008, 0.012]) y el AUC en
+  +0.006 (IC95% [-0.002, 0.015]).
+- Solo GPS: recall@20% 0.337 (azar 0.200), AUC 0.682; hay información, pero no suma nada
+  una vez conocido el historial de pagos (p. ej., la conducción nocturna deja de discriminar entre contratos con historial limpio).
+- Decisión del modelo: mayor recall@20% pooled entre los modelos LightGBM = 0.607; empatan (diferencia < 1 pp, unos 4 de 415 positivos): Pagos, LightGBM, Pagos + GPS (solo cambio/cobertura), LightGBM, Pagos + GPS, LightGBM; gana el más simple: Pagos, LightGBM. Mejor modelo absoluto por recall (incluye logísticos): Pagos + GPS, regresión logística (0.619), dentro del ruido (IC95% de la diferencia incluye 0). Los modelos logisticos se reportan como referencia; el entregable
+  usa LightGBM para poder explicar con SHAP TreeExplainer. Los empates en el criterio principal se resuelven por
+  simplicidad, por eso el modelo entregado no usa GPS. La variante pagos+GPS se entrega como archivo alterno.
+- **Hallazgo bonus**: la mora se vuelve pegajosa desde los 4 días de atraso. Probabilidad de que la cuota siguiente llegue
+  a 7+ días: 3.9% si la anterior fue a tiempo, 7.3% si se atraso 1-3 días,
+  29.1% si 4-6 días y 68.3% si 7+ días. Solo 46% de los atrasos de
+  prueba ya tenía una cuota abierta con 7+ días; 45% venía con atrasos menores visibles y
+  8% con historial limpio. Conviene adelantar la gestión preventiva al día 3-4.
+- Limitaciones: el recall@20% tiene un techo de 0.68 (tasa base ~30%); el corte
+  2026-10-18 tiene censura parcial; probabilidades calibradas a la tasa base de entrenamiento
+  (28.9%); pocos datos (9 semanas de pagos, 61 días de GPS) y folds que comparten contratos.
+- Reglas de negocio parametrizadas en `eval/config.py`: [x] sí (umbral 7 días, horizonte 14 días, top
+  20%, cortes). Cambiar una regla es editar esa linea y volver a ejecutar `uv run python -m models.victor.run_all`.
