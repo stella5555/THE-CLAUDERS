@@ -61,6 +61,23 @@ cloudflared tunnel --url http://localhost:8501     # public URL (fictitious data
 
 Tests: `uv run pytest -q tests/test_victor_app.py tests/test_victor_playbook.py`.
 
+## Robustez ante cambios de regla
+
+`uv run python -m models.victor.stress_test` (`--list`, `--scenarios delay_10,top_0.30`, `--set "mi:DELAY_DAYS=10,HORIZON_DAYS=21"`)
+reejecuta el backtest con la regla cambiada en memoria (no toca `eval/config.py` ni los archivos oficiales) y escribe
+`$OUTPUT_DIR/stress/` (`stress_results.csv`, `stress_folds.csv`, `stress_summary.md`; solo agregados).
+
+**Plan de respuesta al cambio de regla.** Cuando se anuncie la regla: (1) edita la linea correspondiente de `eval/config.py`
+(`DELAY_DAYS`, `HORIZON_DAYS`, `TOP_FRAC`, o los interruptores `REFINANCED_AS_UNPAID`, `PARTIAL_AS_LATE`,
+`MIN_HISTORY_INSTALLMENTS`; para mover cortes, `BACKTEST_CUTOFF` y `EXTRA_BACKTEST_CUTOFFS`); si la regla es nueva, primero
+pruebala con `stress_test --set` y agrega el interruptor en `labels.py`/`features.py`; (2) ejecuta
+`uv run python -m models.victor.run_all` (cerca de 1 minuto con el GPS en cache): los cortes que ya no son observables se
+descartan solos y el modelo se vuelve a elegir; (3) valida: el `RESULTS.md` regenerado debe mostrar mejora positiva sobre
+la regla de pagos, positivos suficientes por corte y el aviso de cortes excluidos; el script ya comprueba que
+`submission.csv` tenga 492 filas, columnas del template y probabilidades en [0, 1]; (4) crea una rama `victor-v00N`,
+commit convencional con el cambio de config y PR hacia `victor`; (5) tras el merge, vuelve a publicar con
+`uv run python scripts/kaggle_release.py victor-v00N --wait 40`, descarga `submission_<version>.csv` y súbelo.
+
 ## Versioning workflow
 
 `victor` is this member's main branch. Every change ships as a numbered version branch cut from it:
@@ -105,3 +122,4 @@ Git cannot hold both `victor` and `victor/v001` (ref conflict), so versions use 
 |---|---|
 | v001 | Delinquency pipeline (payments + GPS features, walk-forward backtest, final payment-only LightGBM, SHAP reasons and actions), RESULTS, Streamlit demo with fictitious clients |
 | v002 | Kaggle runner notebook pinned to repo versions (`notebooks/victor/`, `scripts/kaggle_release.py`) |
+| v003 | Rule-change robustness: `stress_test.py` harness (16 scenarios on real data), data-dynamics switches in `eval/config.py` (`REFINANCED_AS_UNPAID`, `PARTIAL_AS_LATE`, `MIN_HISTORY_INSTALLMENTS`), automatic exclusion of unobservable folds, robustness section in RESULTS |

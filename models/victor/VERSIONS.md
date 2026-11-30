@@ -1,5 +1,20 @@
 # Victor app versions
 
+## v003 (branch `victor-v003`, 2026-11-30)
+
+- Goal: be ready for the announced rule change (Millennium said one rule of the dynamics would change during the event).
+- Changes: `models/victor/stress_test.py` re-runs the full backtest (labels, features, folds, models) under 16 changed
+  rules on the real data (delay 5/7/10/14 days, horizon 7/14/21, managed share 10-30%, combinations, `Refinanciada`
+  as unpaid, partial payment as late, minimum history, cutoffs one week earlier). New switches in `eval/config.py`, all
+  off by default: `REFINANCED_AS_UNPAID`, `PARTIAL_AS_LATE`, `MIN_HISTORY_INSTALLMENTS`. Test folds whose labels are no
+  longer observable under the new rule (under 20 positives or negatives) are dropped automatically and also left out of
+  the final training set; empty folds no longer crash the pipeline. README has the rule-change response plan.
+- Result (scenario comparison, pooled over the test folds that remain observable in each scenario; NOT the headline):
+  the payment model beats the payment rule in 16 of 16 scenarios, delta recall +0.097 to +0.270 (paired 95% CI excludes 0
+  in all). The conservative headline is unchanged: folds 2026-10-04 and 2026-10-11, recall@20% about 0.60 vs about 0.40
+  for the rule. With default settings `submission.csv` is byte-identical to the official one.
+- Decision: adopted as tooling. No change to the delivered model or its default behavior.
+
 ## v005: "aportes extra" from the Mexican comparables research
 
 Adds four sections to the Streamlit demo (fictitious clients only) and WhatsApp templates in the agent page.

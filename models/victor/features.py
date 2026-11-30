@@ -37,7 +37,8 @@ def _payment_features(cuotas: pd.DataFrame, as_of: pd.Timestamp) -> pd.DataFrame
     delay = config.DELAY_DAYS
     c = cuotas.copy()
     nxt_first = c.groupby(KEY)["first_payment_date"].shift(-1)
-    c["refin_asof"] = c["is_refinanced"] & nxt_first.notna() & (nxt_first <= as_of)
+    c["refin_asof"] = (c["is_refinanced"] & nxt_first.notna() & (nxt_first <= as_of)
+                       & (not config.REFINANCED_AS_UNPAID))
     hist = c[c["due_date"] <= as_of].copy()
     hist["paid"] = hist["completed_date"].notna() & (hist["completed_date"] <= as_of)
     hist["started"] = hist["first_payment_date"].notna() & (hist["first_payment_date"] <= as_of)
@@ -49,6 +50,8 @@ def _payment_features(cuotas: pd.DataFrame, as_of: pd.Timestamp) -> pd.DataFrame
     hist["d2fp"] = hist["days_to_first_payment"].where(hist["started"])
     hist["ontime"] = hist["paid"] & (hist["dl"] <= 0)
     hist["partial_open"] = hist["started"] & ~hist["paid"]
+    if config.PARTIAL_AS_LATE:                                             # in-progress plan = late
+        hist.loc[hist["partial_open"], "dpd"] = hist["dpd"].clip(lower=delay)
     hist["split_done"] = hist["paid"] & ((hist["n_payments"] > 1) | hist["is_installment_plan"])
 
     rows = {}
