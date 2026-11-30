@@ -137,7 +137,7 @@ def test_llm_path_with_stub_client_and_fallback_on_error(monkeypatch):
 def test_app_module_imports():
     import models.victor.app.app as app
 
-    assert callable(app.main) and len(app.PAGES) == 5
+    assert callable(app.main) and len(app.PAGES) >= 5
 
 
 def test_app_boots_and_scores_fictitious_portfolio():
@@ -146,7 +146,9 @@ def test_app_boots_and_scores_fictitious_portfolio():
     at = AppTest.from_file(str(REPO / "models" / "victor" / "app" / "app.py"), default_timeout=300).run()
     assert not at.exception
     assert {m.label for m in at.metric} >= {"Contratos", "Riesgo ALTO", "Riesgo MEDIO", "Riesgo BAJO"}
-    for page in ("2. Ficha del contrato", "3. Agente de cobranza", "4. Cambio de regla", "5. Hallazgos"):
+    for page in ("2. Ficha del contrato", "3. Agente de cobranza", "4. Cambio de regla", "5. Hallazgos",
+                 "6. Playbook día 1-7", "7. Simulador de cuota flexible", "8. Riesgo en aumento",
+                 "9. Piloto y equidad"):
         at.session_state["page"] = page
         at.run()
         assert not at.exception, page

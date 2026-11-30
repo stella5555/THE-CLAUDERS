@@ -57,7 +57,9 @@ cloudflared tunnel --url http://localhost:8501     # public URL (fictitious data
 - **cloudflared** is not installed by the repo: `brew install cloudflared` (macOS) or download the binary from
   the Cloudflare releases page into `~/.local/bin` (no sudo needed).
 
-Tests: `uv run pytest -q tests/test_victor_app.py`.
+- **v005 pages** (6-9): playbook day 1-7, flexible-fee simulator, rising-risk watchlist, pilot and fairness (see `VERSIONS.md`).
+
+Tests: `uv run pytest -q tests/test_victor_app.py tests/test_victor_playbook.py`.
 
 ## Robustez ante cambios de regla
 

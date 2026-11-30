@@ -17,10 +17,10 @@ if str(REPO_ROOT) not in sys.path:          # the pipeline imports `eval` and `m
 import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
-from models.victor.app import agent, charts, findings_data, scoring  # noqa: E402
+from models.victor.app import agent, charts, findings_data, pages_v005, scoring  # noqa: E402
 
 PAGES = ["1. Bandeja de cobranza", "2. Ficha del contrato", "3. Agente de cobranza",
-         "4. Cambio de regla", "5. Hallazgos"]
+         "4. Cambio de regla", "5. Hallazgos"] + pages_v005.PAGES_V005
 TIER_LABEL = {"alto": "ALTO", "medio": "MEDIO", "bajo": "BAJO"}
 REVIEW_NOTE = "Requiere revisión humana: es una recomendación, no una decisión automática ni una sanción."
 
@@ -201,6 +201,8 @@ def page_agente(p: scoring.Portfolio, code: str, real: bool) -> None:
     if not hist:
         st.info("Usa un botón o escribe una pregunta. Ejemplos: \"¿Qué le ofrezco?\", \"Redacta el WhatsApp\", "
                 "\"¿Puedes subirle el nivel?\" (el agente no puede).")
+    with st.expander("Plantillas de WhatsApp para este contrato (día 1-3, día 4, oferta)"):
+        pages_v005.render_templates(p, code, "agent")
 
 
 def page_regla(p: scoring.Portfolio, real: bool) -> None:
@@ -342,8 +344,16 @@ def main() -> None:
         page_agente(p, code, real)
     elif page == PAGES[3]:
         page_regla(p, real)
-    else:
+    elif page == PAGES[4]:
         page_hallazgos()
+    elif page == PAGES[5]:
+        pages_v005.page_playbook(p, code, real)
+    elif page == PAGES[6]:
+        pages_v005.page_simulador(p, code)
+    elif page == PAGES[7]:
+        pages_v005.page_riesgo_en_aumento(p, real)
+    else:
+        pages_v005.page_piloto_equidad(p)
 
 
 if __name__ == "__main__":
