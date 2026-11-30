@@ -51,10 +51,11 @@ Nota de nombres: el texto web del reto habla de `id_contrato`; la plantilla que 
 
 - Métrica: del 20 % de contratos marcados como más riesgosos, cuántos atrasos reales (nuevos) se capturan (recall@top 20 %). Además: mejora frente a un
   modelo que solo usa el historial de pagos (Millennium también tiene su propio prototipo) y utilidad para cobranzas (motivo y acción comprensibles).
-- Pesos del puntaje final según el README raíz: impacto de negocio 50 %, prototipo 20 %, creatividad 20 %, agentes de IA 5 %, pitch 5 %.
-  Verificación: la presentación de Millennium (transcripción) dice explícitamente que no se mencionó ponderación; el informe de investigación
-  del equipo cita "50 % impacto de negocio y 20 % viabilidad". Los pesos del README raíz son los que usa el equipo; no están confirmados por una
-  fuente oficial leída en esta bitácora.
+- Pesos de la Gran Final (confirmados en las bases oficiales, hackcis.lat/bases, rúbrica de evaluación): impacto en el negocio (reto del track) 50 %,
+  viabilidad técnica y prototipo 20 %, creatividad de la solución 20 %, uso de agentes de IA 5 %, calidad del pitch final 5 %.
+  La presentación de Millennium no mencionó ponderación; la fuente es la página de bases de la organización. (Corregido 2026-11-30, v008.)
+- Revisión previa (100 pts, bases): problema y reto del track 20, prototipo funcionando 25, uso de agentes de IA 20, viabilidad técnica y de negocio 20,
+  presentación de la entrega 15.
 
 ### 1.5 Reglas
 
@@ -315,7 +316,7 @@ _Revisado: 2026-11-30._
 | Efectos de contacto y flexibilidad | No medidos; se plantean como piloto aleatorizado de 8 semanas (día 4, contacto humano vs mensaje automático) |
 | Borrar datos al cierre | Obligatorio (Ley 29733): eliminar copias locales, datos y outputs de Kaggle, caché de GPS y archivos del CSV. Ver quién ejecuta y cuándo |
 | Repo | Es privado, pero el README raíz dice "público"; corregir el texto o confirmar la visibilidad antes de la final |
-| Pesos del jurado | Confirmar con Millennium o la organización (sección 1.4) |
+| Pesos del jurado | Resuelto 2026-11-30: confirmados en las bases oficiales (sección 1.4) |
 | Entregables en revisión | Los videos y el PDF tienen versiones previas; confirmar cuál es la definitiva antes de la entrega |
 | Final | 2026-12-05: pitch en la FIIS si el equipo queda entre los 5 de Fintech |
 
