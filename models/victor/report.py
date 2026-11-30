@@ -36,7 +36,8 @@ ACCENTS = {
     "pagos+GPS": "pagos+GPS", "distintas": "distintas", "minimo": "mínimo", "analisis": "análisis",
     "solo": "solo", "debil": "débil", "antelacion": "antelación", "segun": "según", "ademas": "además",
     "recomendacion": "recomendación", "calibracion": "calibración", "operacion": "operación",
-    "correlacion": "correlación", "generica": "genérica",
+    "correlacion": "correlación", "generica": "genérica", "codigo": "código", "unico": "único",
+    "manipulacion": "manipulación", "dispositivo": "dispositivo",
 }
 _ACC_RE = re.compile(r"\b(" + "|".join(sorted(map(re.escape, ACCENTS), key=len, reverse=True)) + r")\b",
                      re.IGNORECASE)

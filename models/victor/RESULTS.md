@@ -9,8 +9,8 @@ Este archivo se genera con `uv run python -m models.victor.run_all`; solo contie
 |---|---|
 | Autor / rama | Victor / `victor` |
 | Fecha | 2026-11-29 |
-| Commit | `78d5b1a` (commit con el codigo del pipeline) |
-| Notebook / script | `models/victor/` (paquete; comando unico: `uv run python -m models.victor.run_all`) |
+| Commit | `49c5abf` (commit con el código del pipeline) |
+| Notebook / script | `models/victor/` (paquete; comando único: `uv run python -m models.victor.run_all`) |
 | Versión del dataset Kaggle | 2 |
 | Modelo entregado | Pagos, LightGBM |
 
@@ -48,7 +48,7 @@ Este archivo se genera con `uv run python -m models.victor.run_all`; solo contie
 | Uso del vehículo | km/día, horas de conducción, horas activas, viajes, días trabajados, velocidad, ralentí, horario | 7, 14 y 28 días previos (días con señal) | GPS |
 | Cambio de uso | cociente últimos 7 días / 3 semanas previas (km, horas, viajes, días trabajados), 14 vs 14, 3 vs 28 | 7 vs 21, 14 vs 14, 3 vs 28 | GPS |
 | Cobertura | share de días sin señal, racha sin señal, días desde la última señal, banderas de disponibilidad | 7, 14 y 28 días | GPS |
-| Conducción | eventos bruscos por 100 km, share nocturno, velocidad máxima, eventos del dispositivo (manipulacion, bateria) | 7, 14 y 28 días | GPS |
+| Conducción | eventos bruscos por 100 km, share nocturno, velocidad máxima, eventos del dispositivo (manipulación, bateria) | 7, 14 y 28 días | GPS |
 
 Confirmación de corte temporal (ninguna feature usa información posterior al corte): [x] sí. Pagos censurados al
 as-of (una cuota completada despues del corte cuenta como abierta; `n_payments` no se usa); GPS solo de los días
