@@ -194,3 +194,14 @@ UI and docs only: the pipeline, `eval/config.py` and the official `submission.cs
 | New block "Robustez ante cambios de regla" on page 5: model beats the payment rule in 16 of 16 stress scenarios, delta recall +0.10 to +0.27 (CI excludes 0), adaptation 16-30 s (config edit) / under 80 s full pipeline, compact per-scenario table | `app/app.py`, `app/findings_data.py` |
 | Page 9 caption no longer repeats "alargar el plazo" | `app/pages_v005.py` |
 | Tests: headline values on page 5, robustness numbers must match `RESULTS.md` | `tests/test_victor_app.py` |
+
+## v007: master project log (bitácora)
+
+Docs only (2026-11-30): the pipeline, `eval/config.py`, `RESULTS.md` and the official `submission.csv` are untouched.
+
+| Change | Where |
+|---|---|
+| New dated master document in Spanish: challenge and rules, data windows and quality findings, chronology of decisions, results (per-fold and pooled backtest, conservative figures 0.595 vs 0.401, GPS verdict, day-4 finding, 16/16 robustness, v004 interpretation), versions v001-v007, deliverables, pending items and risks, update procedure | `models/victor/BITACORA.md` |
+| Versions table row for v007 | `models/victor/README.md` |
+
+Every number in the log is copied from `RESULTS.md` and this file; aggregates only. From now on each version appends a dated entry to section 9 of the log.
