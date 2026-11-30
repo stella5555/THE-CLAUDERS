@@ -35,3 +35,16 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .ipynb_checkpoints/
+
+# Model artifacts and other data formats (never commit)
+*.pkl
+*.joblib
+*.npy
+*.npz
+*.feather
+*.pt
+*.h5
+*.db
+*.sqlite
+*.zip
+*.tsv

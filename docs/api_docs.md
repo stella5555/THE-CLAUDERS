@@ -136,8 +136,8 @@ Ejemplo de evento
   "type_title": "Duración de estacionado",
   "message": "Tiempo detenido mayor a (7205 minutos)",
   "time": "2026-10-05 19:50:38",
-  "latitude": -11.9409183,
-  "longitude": -77.0707383,
+  "latitude": -12.000000,
+  "longitude": -77.000000,
   "speed": 0,
   "duration_seconds": 432272
 }
