@@ -69,10 +69,32 @@ Tests: `uv run pytest -q tests/test_victor_app.py`.
 | 2. Work | Small conventional commits on `victor-v00N` only |
 | 3. Review | Tests green (`uv run pytest -q`), leakage and secret checks, no data or outputs committed |
 | 4. Integrate | Open a PR `victor-v00N` -> `victor`; merge with a merge commit once reviewed |
-| 5. Keep history | Do not delete version branches; each one documents what that version changed (see table below) |
+| 5. Release to Kaggle | After the merge, from the repo root: `uv run python scripts/kaggle_release.py victor-v00N --wait 40`, then commit the notebook pin (see below) |
+| 6. Keep history | Do not delete version branches; each one documents what that version changed (see table below) |
+
+### Release to Kaggle
+
+`notebooks/victor/runner.ipynb` is a **thin runner**: it clones this public repo at a pinned ref, installs the
+locked dependencies (`uv sync --frozen`), links the private dataset into the layout the pipeline expects
+(`DATA_DIR/parquet/` + `plantilla_predicciones.csv`), runs `python -m models.victor.run_all --rebuild-gps`,
+validates `submission.csv` against the template (492 rows, columns, `[0, 1]`) and prints aggregate backtest
+metrics only. No pipeline logic lives in the notebook.
+
+`scripts/kaggle_release.py <branch>` resolves the SHA of `origin/<branch>` (the branch must be pushed),
+rewrites `REPO_REF` / `REPO_SHA` in the notebook's config cell and runs `kaggle kernels push -p notebooks/victor`
+(`--wait MINUTES` polls `kaggle kernels status`; `--no-push` only rewrites the pin; `KAGGLE_BIN` overrides the CLI path).
+Then commit the pin: `chore(victor): pin runner to victor-v00N @ <sha7>`.
+
+- The pin is the exact commit SHA, so what runs on Kaggle is reproducible even if the branch moves.
+- The kernel (`victor123456789/the-clauders-victor-pipeline`) is private, needs Internet ON (phone-verified Kaggle
+  account) and the dataset `victor123456789/the-clauders-millennium-hackcis`. Outputs go to `/kaggle/working/outputs`
+  and `/kaggle/working/submission_<version>.csv` and contain row-level data: keep the notebook private.
+- The Kaggle CLI has no version-message option; the pinned SHA is visible in the config cell and the run log.
+- Never commit outputs: the notebook is stored without outputs (`uv run nbstripout notebooks/victor/runner.ipynb`).
 
 Git cannot hold both `victor` and `victor/v001` (ref conflict), so versions use a hyphen: `victor-v001`.
 
 | Version | Content |
 |---|---|
 | v001 | Delinquency pipeline (payments + GPS features, walk-forward backtest, final payment-only LightGBM, SHAP reasons and actions), RESULTS, Streamlit demo with fictitious clients |
+| v002 | Kaggle runner notebook pinned to repo versions (`notebooks/victor/`, `scripts/kaggle_release.py`) |
