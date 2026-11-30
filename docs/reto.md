@@ -5,7 +5,7 @@ Se omiten botones, el enlace al token y datos del equipo.
 
 > **Ojo:** el texto público describe seis tablas (`viajes`, `puntos_gps`, `contratos`, `pagos`,
 > `estados_semanales`, `evaluacion`). Los datos reales entregados son otros: el **Excel de cuotas y
-> pagos** (498 contratos, corte 2026-11-01) y el **GPS por unidad** vía API. Ver `docs/DATASET_README.md`.
+> pagos** (498 contratos, corte 2026-11-01) y el **GPS por unidad** vía API. Ver `DATASET_README.md` en el dataset privado de Kaggle.
 
 EL RETO
 

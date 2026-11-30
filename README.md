@@ -38,7 +38,7 @@ contrato, la probabilidad de llegar a **7 o más días de atraso** en las cuotas
 
 - **Excel** de cuotas y pagos: 498 contratos, cuotas semanales, corte `2026-11-01`.
 - **GPS por vehículo:** `2026-09-01` a `2026-10-31` (la ventana de la API termina el 31 oct 23:59 hora de Lima).
-- Documentación de columnas: [`docs/DATASET_README.md`](docs/DATASET_README.md). Texto del reto: [`docs/reto.md`](docs/reto.md). API: [`docs/api_docs.md`](docs/api_docs.md).
+- Documentación de columnas: `DATASET_README.md` **dentro del dataset privado de Kaggle** (no se publica aquí porque describe la data confidencial). Texto del reto: [`docs/reto.md`](docs/reto.md). API: [`docs/api_docs.md`](docs/api_docs.md).
 - Normalmente se usa el dataset de Kaggle. La descarga cruda desde la API solo la hace el líder del equipo (ver abajo).
 
 ## Reglas que no se negocian
@@ -78,6 +78,20 @@ git push origin <tu-nombre>
 **Resultados:** copia [`docs/templates/RESULTS_TEMPLATE.md`](docs/templates/RESULTS_TEMPLATE.md) a
 `models/<tu-nombre>/RESULTS.md` y completa: modelo, features, métrica recall@top20 % del backtest,
 comparación con el baseline de pagos y notas.
+
+**Prototipo interactivo (cada uno, en su rama):** cuando tengas un modelo, pídele a Claude:
+
+1. Crear un **prototipo funcional en Streamlit** con tu modelo, usando **clientes ficticios** (datos sintéticos que imitan el esquema, nunca la data real), en `models/<tu-nombre>/app/`.
+2. Crear un **túnel público con `cloudflared`** para ese Streamlit y compartir el enlace con el equipo, así todos podemos interactuar con lo que cada uno va creando.
+
+```bash
+uv add streamlit                                         # en tu rama
+uv run streamlit run models/<tu-nombre>/app/app.py       # http://localhost:8501
+cloudflared tunnel --url http://localhost:8501           # imprime un https://*.trycloudflare.com
+```
+
+El enlace de `trycloudflare.com` es **público**: cualquiera que lo tenga puede abrir la app. Por eso
+el prototipo solo usa clientes ficticios. El túnel se cierra al detener el comando (`Ctrl+C`).
 
 **Elección final:** el equipo compara los `RESULTS.md`, elige el mejor modelo y lo integra a `main`
 mediante un Pull Request (con revisión de al menos otra persona).
