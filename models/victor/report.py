@@ -73,7 +73,7 @@ def _load() -> dict:
     d = {
         "metrics": pd.read_csv(out / "backtest_metrics.csv"),
         "ci": pd.read_csv(out / "backtest_ci.csv"),
-        "purged": pd.read_csv(out / "backtest_metrics_purged.csv"),
+        "purged": _read_optional(out / "backtest_metrics_purged.csv"),
         "summary": json.loads((out / "backtest_summary.json").read_text()),
         "final": json.loads((out / "final_summary.json").read_text()),
     }
@@ -85,6 +85,14 @@ def _load() -> dict:
 def _ci(ci: pd.DataFrame, model, fold, metric, variant) -> tuple[float, float]:
     r = ci[(ci.model == model) & (ci.fold == fold) & (ci.metric == metric) & (ci.variant == variant)]
     return (float(r.lo.iloc[0]), float(r.hi.iloc[0])) if len(r) else (float("nan"), float("nan"))
+
+
+def _read_optional(path) -> pd.DataFrame:
+    """The purged sensitivity can be empty when a rule leaves no purged-observable fold."""
+    try:
+        return pd.read_csv(path)
+    except pd.errors.EmptyDataError:
+        return pd.DataFrame(columns=["model", "fold", "variant"])
 
 
 def _m(m: pd.DataFrame, model, fold, variant) -> pd.Series:
@@ -150,7 +158,8 @@ def _base_rate_table(d) -> str:
     lines = ["| Corte (as-of) | Rol | Contratos con etiqueta | Positivos | Tasa base | recall@20% maximo posible |",
              "|---|---|---:|---:|---:|---:|"]
     for a, v in d["summary"]["base_rates"].items():
-        role = "prueba" if a in d["summary"]["test_folds"] else "solo entrenamiento"
+        role = ("prueba" if a in d["summary"]["test_folds"] else
+                "excluido (no observable)" if a in d["summary"].get("dropped_folds", []) else "solo entrenamiento")
         mx = ""
         if role == "prueba":
             r = _m(m, "pay_lgbm", a, "all")
@@ -163,13 +172,9 @@ def _template_table(d, chosen: str) -> str:
     m = d["metrics"]
     lines = ["| Corte | Variante | recall@top20% modelo | recall@top20% baseline pagos (regla) | Mejora | "
              "AUC modelo | AUC baseline |", "|---|---|---:|---:|---:|---:|---:|"]
-    order = [(settings.TEST_FOLDS[-1].isoformat(), "all", "todos"),
-             (settings.TEST_FOLDS[-1].isoformat(), "new", "solo atrasos nuevos"),
-             (settings.TEST_FOLDS[1].isoformat(), "all", "todos"),
-             (settings.TEST_FOLDS[1].isoformat(), "new", "solo atrasos nuevos"),
-             (settings.TEST_FOLDS[0].isoformat(), "all", "todos"),
-             (settings.TEST_FOLDS[0].isoformat(), "new", "solo atrasos nuevos"),
-             ("pooled", "all", "todos"), ("pooled", "new", "solo atrasos nuevos")]
+    order = [(f.isoformat(), var, label) for f in reversed(settings.TEST_FOLDS)
+             for var, label in (("all", "todos"), ("new", "solo atrasos nuevos"))]
+    order += [("pooled", "all", "todos"), ("pooled", "new", "solo atrasos nuevos")]
     for fold, var, label in order:
         a, b = _m(m, chosen, fold, var), _m(m, "rule_baseline", fold, var)
         lines.append(f"| {fold} | {label} | {a.recall:.3f} ({a.captured:.0f}/{a.positives:.0f}) | "
@@ -181,6 +186,9 @@ def _template_table(d, chosen: str) -> str:
 def _purged_table(d) -> str:
     p = d["purged"]
     p = p[p.variant == "all"]
+    if p.empty:
+        return ("No hay folds purgados observables con las reglas actuales (el horizonte + umbral deja sin "
+                "entrenamiento previo con etiquetas conocidas).")
     folds = sorted(set(p.fold))
     models = [m for m in ["rule_baseline", "pay_logit", "pay_lgbm", "gps_lgbm", "pay_gpschg_lgbm", "pay_gps_lgbm"]
               if m in set(p.model)]
@@ -332,6 +340,52 @@ Todas las acciones son recomendaciones de gestion; ninguna sancion se aplica sin
 
 
 # ------------------------------------------------------------------------------ RESULTS.md
+def _robustness_section() -> str:
+    """Aggregates of the rule-change stress test (``models/victor/stress_test.py``), if it was run."""
+    path = paths.output_dir() / "stress" / "stress_results.csv"
+    if not path.exists():
+        return ("Aun no se ejecuto la prueba de robustez: `uv run python -m models.victor.stress_test` "
+                "(escribe `$OUTPUT_DIR/stress/`).")
+    r = pd.read_csv(path)
+    ok = r[r["status"] != "BROKE"]
+    lines = ["| Escenario | Que cambia | Folds de prueba | Positivos | Techo | Modelo pagos | Baseline | "
+             "Δ recall [IC95%] | Variante GPS | Modelo elegido | s |",
+             "|---|---|---|---:|---:|---|---|---|---|---|---:|"]
+    for _, x in r.iterrows():
+        if x["status"] == "BROKE":
+            lines.append(f"| {x['scenario']} | {x['desc']} | ROTO | | | | | | | | {x['seconds']:.0f} |")
+            continue
+        n = int(x["positives"])
+        lines.append(
+            f"| {x['scenario']} | {x['desc']} | {str(x['test_folds_used']).replace('2026-', '').replace(';', ', ')} | {n} | "
+            f"{x['ceiling']:.3f} | {x['recall_pay']:.3f} ({x['captured_pay']:.0f}/{n}) | "
+            f"{x['recall_base']:.3f} ({x['captured_base']:.0f}/{n}) | "
+            f"{x['d_recall_pay_vs_base']:+.3f} [{x['d_recall_pay_ci_lo']:+.3f}, {x['d_recall_pay_ci_hi']:+.3f}] | "
+            f"{x['recall_gps']:.3f} ({x['captured_gps']:.0f}/{n}) | {x['chosen_model']} | {x['seconds']:.0f} |")
+    dropped = ok[ok["test_folds_dropped"].notna()]
+    loses = ok[ok["flags"].fillna("").str.contains("LOSES_TO_BASELINE")]
+    switched = ok[ok["chosen_model"] != "pay_lgbm"]
+    gps_best = ok.loc[ok["d_recall_gps_vs_pay"].idxmax()]
+    lines += [
+        "",
+        f"- {len(r)} escenarios sobre datos reales ({len(r) - len(ok)} rotos, {len(loses)} en que el modelo pierde con la regla de "
+        f"pagos). Δ recall del modelo vs regla de pagos: de {ok['d_recall_pay_vs_base'].min():+.3f} a "
+        f"{ok['d_recall_pay_vs_base'].max():+.3f}; el IC95% pareado excluye 0 en "
+        f"{int((ok['d_recall_pay_ci_lo'] > 0).sum())} de {len(ok)} (todos los atrasos).",
+        "- Cortes que dejan de ser observables con la nueva regla (se descartan solos): "
+        + (", ".join(f"{x.scenario} ({str(x.test_folds_dropped).replace('2026-', '').replace(';', ', ')})"
+                     for x in dropped.itertuples()) or "ninguno") + ".",
+        f"- Modelo elegido distinto al entregado: "
+        + (", ".join(f"{x.scenario} -> {x.chosen_model}" for x in switched.itertuples()) or "ninguno")
+        + f". Mayor ganancia de la variante GPS: {gps_best['scenario']} "
+        f"({gps_best['d_recall_gps_vs_pay']:+.3f} [{gps_best['d_recall_gps_ci_lo']:+.3f}, "
+        f"{gps_best['d_recall_gps_ci_hi']:+.3f}]).",
+        "- Detalle por corte, variante \"solo atrasos nuevos\" y sensibilidad purgada en "
+        "`$OUTPUT_DIR/stress/stress_summary.md`. Δ recall = modelo de pagos menos regla de pagos, pooled, todos los atrasos.",
+    ]
+    return "\n".join(lines)
+
+
 def write_results_md() -> None:
     d = _load()
     f = d["findings"]
@@ -444,6 +498,16 @@ Solo se entrena con cortes cuyas etiquetas ya eran completamente conocidas en la
 Con muy poco entrenamiento los modelos se mantienen: el resultado no depende de esa filtracion suave.
 
 {_purged_table(d)}
+
+## Robustez ante cambios de regla
+
+Millennium anuncio que cambiara una regla de la dinamica durante el evento. `models/victor/stress_test.py` reejecuta el
+backtest completo (etiquetas, features, folds, modelos) con la regla cambiada, sobre los datos reales: umbral de atraso
+(5/7/10/14 dias), horizonte (7/14/21), fraccion gestionada (10-30%), combinaciones, `Refinanciada` como impaga, pago
+parcial como atraso, minimo de 4 cuotas de historial y cortes una semana antes. Cada fila se compara con la regla de pagos
+y con la variante pagos+GPS.
+
+{_robustness_section()}
 
 ## Explicacion para cobranzas
 

@@ -8,8 +8,8 @@ Este archivo se genera con `uv run python -m models.victor.run_all`; solo contie
 | Campo | Valor |
 |---|---|
 | Autor / rama | Victor / `victor` |
-| Fecha | 2026-11-29 |
-| Commit | `49c5abf` (commit con el código del pipeline) |
+| Fecha | 2026-11-30 |
+| Commit | `4a1f90c` (commit con el código del pipeline) |
 | Notebook / script | `models/victor/` (paquete; comando único: `uv run python -m models.victor.run_all`) |
 | Versión del dataset Kaggle | 2 |
 | Modelo entregado | Pagos, LightGBM |
@@ -149,6 +149,38 @@ Con muy poco entrenamiento los modelos se mantienen: el resultado no depende de 
 | Solo GPS, LightGBM | 0.313 / AUC 0.624 | 0.278 / AUC 0.614 | 0.297 / AUC 0.618 |
 | Pagos + GPS (solo cambio/cobertura), LightGBM | 0.612 / AUC 0.883 | 0.619 / AUC 0.946 | 0.615 / AUC 0.915 |
 | Pagos + GPS, LightGBM | 0.612 / AUC 0.888 | 0.627 / AUC 0.947 | 0.619 / AUC 0.917 |
+
+## Robustez ante cambios de regla
+
+Millennium anuncio que cambiara una regla de la dinamica durante el evento. `models/victor/stress_test.py` reejecuta el
+backtest completo (etiquetas, features, folds, modelos) con la regla cambiada, sobre los datos reales: umbral de atraso
+(5/7/10/14 días), horizonte (7/14/21), fraccion gestionada (10-30%), combinaciones, `Refinanciada` como impaga, pago
+parcial como atraso, mínimo de 4 cuotas de historial y cortes una semana antes. Cada fila se compara con la regla de pagos
+y con la variante pagos+GPS.
+
+| Escenario | Que cambia | Folds de prueba | Positivos | Techo | Modelo pagos | Baseline | Δ recall [IC95%] | Variante GPS | Modelo elegido | s |
+|---|---|---|---:|---:|---|---|---|---|---|---:|
+| ref | reglas actuales (7 días, 14 días, top 20%) | 10-04, 10-11, 10-18 | 415 | 0.677 | 0.607 (252/415) | 0.390 (162/415) | +0.217 [+0.160, +0.284] | 0.607 (252/415) | pay_lgbm | 23 |
+| delay_5 | umbral de atraso 5 días | 10-04, 10-11, 10-18 | 533 | 0.538 | 0.512 (273/533) | 0.341 (182/533) | +0.171 [+0.120, +0.229] | 0.512 (273/533) | pay_lgbm | 23 |
+| delay_10 | umbral de atraso 10 días | 10-04, 10-11, 10-18 | 221 | 1.000 | 0.665 (147/221) | 0.484 (107/221) | +0.181 [+0.105, +0.278] | 0.692 (153/221) | pay_gps_lgbm | 24 |
+| delay_14 | umbral de atraso 14 días | 10-04, 10-11 | 93 | 1.000 | 0.591 (55/93) | 0.495 (46/93) | +0.097 [+0.003, +0.268] | 0.624 (58/93) | pay_gps_lgbm | 21 |
+| horizon_7 | horizonte 7 días | 10-04, 10-11, 10-18 | 344 | 0.872 | 0.674 (232/344) | 0.404 (139/344) | +0.270 [+0.204, +0.343] | 0.674 (232/344) | pay_lgbm | 23 |
+| horizon_21 | horizonte 21 días | 10-04, 10-11 | 317 | 0.577 | 0.552 (175/317) | 0.372 (118/317) | +0.180 [+0.130, +0.245] | 0.555 (176/317) | pay_lgbm | 16 |
+| top_0.10 | se gestiona el 10% de contratos | 10-04, 10-11, 10-18 | 415 | 0.340 | 0.328 (136/415) | 0.145 (60/415) | +0.183 [+0.129, +0.239] | 0.325 (135/415) | pay_lgbm | 23 |
+| top_0.15 | se gestiona el 15% de contratos | 10-04, 10-11, 10-18 | 415 | 0.508 | 0.477 (198/415) | 0.263 (109/415) | +0.214 [+0.164, +0.279] | 0.480 (199/415) | pay_lgbm | 22 |
+| top_0.25 | se gestiona el 25% de contratos | 10-04, 10-11, 10-18 | 415 | 0.846 | 0.723 (300/415) | 0.513 (213/415) | +0.210 [+0.150, +0.271] | 0.718 (298/415) | pay_lgbm | 23 |
+| top_0.30 | se gestiona el 30% de contratos | 10-04, 10-11, 10-18 | 415 | 0.990 | 0.795 (330/415) | 0.634 (263/415) | +0.161 [+0.107, +0.226] | 0.793 (329/415) | pay_lgbm | 28 |
+| combo_5d_14d | umbral 5 días y horizonte 14 días | 10-04, 10-11, 10-18 | 533 | 0.538 | 0.512 (273/533) | 0.341 (182/533) | +0.171 [+0.120, +0.229] | 0.512 (273/533) | pay_lgbm | 30 |
+| combo_7d_21d | umbral 7 días y horizonte 21 días | 10-04, 10-11 | 317 | 0.577 | 0.552 (175/317) | 0.372 (118/317) | +0.180 [+0.130, +0.245] | 0.555 (176/317) | pay_lgbm | 19 |
+| refinanced_unpaid | Refinanciada cuenta como impaga | 10-04, 10-11, 10-18 | 418 | 0.672 | 0.603 (252/418) | 0.376 (157/418) | +0.227 [+0.168, +0.293] | 0.605 (253/418) | pay_lgbm | 26 |
+| partial_late | pago parcial (fraccionada en curso) cuenta como atraso | 10-04, 10-11, 10-18 | 422 | 0.671 | 0.600 (253/422) | 0.389 (164/422) | +0.211 [+0.157, +0.276] | 0.602 (254/422) | pay_lgbm | 26 |
+| min_hist_4 | se excluyen contratos con menos de 4 cuotas de historial | 10-04, 10-11, 10-18 | 415 | 0.677 | 0.600 (249/415) | 0.390 (162/415) | +0.210 [+0.157, +0.281] | 0.600 (249/415) | pay_lgbm | 18 |
+| cutoff_minus_7d | todos los cortes una semana antes | 09-27, 10-04, 10-11 | 430 | 0.698 | 0.586 (252/430) | 0.419 (180/430) | +0.167 [+0.117, +0.230] | 0.588 (253/430) | pay_lgbm | 22 |
+
+- 16 escenarios sobre datos reales (0 rotos, 0 en que el modelo pierde con la regla de pagos). Δ recall del modelo vs regla de pagos: de +0.097 a +0.270; el IC95% pareado excluye 0 en 16 de 16 (todos los atrasos).
+- Cortes que dejan de ser observables con la nueva regla (se descartan solos): delay_14 (10-18), horizon_21 (10-18), combo_7d_21d (10-18).
+- Modelo elegido distinto al entregado: delay_10 -> pay_gps_lgbm, delay_14 -> pay_gps_lgbm. Mayor ganancia de la variante GPS: delay_14 (+0.032 [-0.028, +0.093]).
+- Detalle por corte, variante "solo atrasos nuevos" y sensibilidad purgada en `$OUTPUT_DIR/stress/stress_summary.md`. Δ recall = modelo de pagos menos regla de pagos, pooled, todos los atrasos.
 
 ## Explicación para cobranzas
 
