@@ -380,6 +380,9 @@ def _robustness_section() -> str:
         + f". Mayor ganancia de la variante GPS: {gps_best['scenario']} "
         f"({gps_best['d_recall_gps_vs_pay']:+.3f} [{gps_best['d_recall_gps_ci_lo']:+.3f}, "
         f"{gps_best['d_recall_gps_ci_hi']:+.3f}]).",
+        "- Lectura: estas cifras son pooled sobre los cortes observables de cada escenario y sirven solo para comparar "
+        "escenarios entre si. El titular conservador del proyecto sigue siendo el de los cortes 2026-10-04 y 2026-10-11 "
+        "(recall@20% cercano a 0.60 contra 0.40 de la regla), no el pooled de 3 cortes.",
         "- Detalle por corte, variante \"solo atrasos nuevos\" y sensibilidad purgada en "
         "`$OUTPUT_DIR/stress/stress_summary.md`. Δ recall = modelo de pagos menos regla de pagos, pooled, todos los atrasos.",
     ]

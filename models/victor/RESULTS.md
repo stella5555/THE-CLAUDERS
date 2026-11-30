@@ -180,6 +180,7 @@ y con la variante pagos+GPS.
 - 16 escenarios sobre datos reales (0 rotos, 0 en que el modelo pierde con la regla de pagos). Δ recall del modelo vs regla de pagos: de +0.097 a +0.270; el IC95% pareado excluye 0 en 16 de 16 (todos los atrasos).
 - Cortes que dejan de ser observables con la nueva regla (se descartan solos): delay_14 (10-18), horizon_21 (10-18), combo_7d_21d (10-18).
 - Modelo elegido distinto al entregado: delay_10 -> pay_gps_lgbm, delay_14 -> pay_gps_lgbm. Mayor ganancia de la variante GPS: delay_14 (+0.032 [-0.028, +0.093]).
+- Lectura: estas cifras son pooled sobre los cortes observables de cada escenario y sirven solo para comparar escenarios entre si. El titular conservador del proyecto sigue siendo el de los cortes 2026-10-04 y 2026-10-11 (recall@20% cercano a 0.60 contra 0.40 de la regla), no el pooled de 3 cortes.
 - Detalle por corte, variante "solo atrasos nuevos" y sensibilidad purgada en `$OUTPUT_DIR/stress/stress_summary.md`. Δ recall = modelo de pagos menos regla de pagos, pooled, todos los atrasos.
 
 ## Explicación para cobranzas
