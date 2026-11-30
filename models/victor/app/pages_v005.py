@@ -308,7 +308,7 @@ def page_piloto_equidad(p: scoring.Portfolio) -> None:
     m[2].metric("Semanas para reunirlos", f"{weeks:.1f}", delta="cabe en 8 semanas" if weeks <= 8 else "no cabe en 8 semanas",
                 delta_color="off")
     st.caption(f"Prueba de dos proporciones, bilateral, α = 5%: detectar una baja de {base:.1f}% a {base - mde:.1f}% con "
-               f"{power}% de potencia. Si no alcanza el tamaño, se puede sumar el tramo 7+ o alargar el plazo (día 4-6) o alargar el plazo; "
+               f"{power}% de potencia. Si no alcanza el tamaño, se puede sumar el tramo 7+ o alargar el plazo (día 4-6); "
                "un contrato que reingresa debe analizarse con errores agrupados por contrato.")
     st.info("Qué mediríamos en 8 semanas: la diferencia en la tasa de mora de 7+ días entre contacto humano el día 4 y "
             "mensaje automático. Predecir el default rinde más utilidad que predecir la utilidad (Chioda et al., 2025 [V]): "

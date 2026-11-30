@@ -17,7 +17,7 @@ if str(REPO_ROOT) not in sys.path:          # the pipeline imports `eval` and `m
 import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
-from models.victor.app import agent, charts, findings_data, pages_v005, scoring  # noqa: E402
+from models.victor.app import agent, charts, findings_data, pages_v005, playbook, scoring  # noqa: E402
 
 PAGES = ["1. Bandeja de cobranza", "2. Ficha del contrato", "3. Agente de cobranza",
          "4. Cambio de regla", "5. Hallazgos"] + pages_v005.PAGES_V005
@@ -268,16 +268,45 @@ def page_regla(p: scoring.Portfolio, real: bool) -> None:
                "del proceso, como en el pipeline).")
 
 
+def _robustness_block() -> None:
+    r = findings_data.ROBUSTNESS_SUMMARY
+    st.subheader("Robustez ante cambios de regla")
+    st.markdown(
+        f"Se reejecutó el backtest completo en **{r['n']} escenarios** de regla (umbral de atraso, horizonte, fracción "
+        f"gestionada, combinaciones, interruptores de datos) sobre datos reales: el modelo supera a la regla de pagos "
+        f"en **{r['n']} de {r['n']}**, con Δ recall de **+{r['delta_min']:.2f} a +{r['delta_max']:.2f}** y el IC95% "
+        "pareado excluyendo 0 en todos.")
+    c = st.columns(2)
+    c[0].metric("Adaptación: cambio de configuración", f"{r['adapt_config_s'][0]}-{r['adapt_config_s'][1]} s",
+                help="Editar eval/config.py y reentrenar el backtest")
+    c[1].metric("Adaptación: pipeline completo", f"< {r['adapt_full_s']} s", help="run_all con el GPS en caché")
+    with st.expander("Tabla por escenario (agregados, recall@20%)"):
+        st.dataframe(findings_data.robustness_frame(), hide_index=True, width="stretch")
+        st.caption("Cifras pooled sobre los cortes observables de cada escenario: sirven para comparar escenarios "
+                   "entre sí, no como titular (ver arriba).")
+
+
 def page_hallazgos() -> None:
     st.header("Hallazgos")
     st.caption("Resultados agregados del backtest walk-forward (3 cortes de prueba, protocolo de eval/README.md). "
                "Solo agregados: sin clientes ni filas.")
     pooled = findings_data.pooled_frame()
+    ref, pool = playbook.conservative_top20(), playbook.real_top20()
+    cons = findings_data.CONSERVATIVE
     k = st.columns(4)
-    k[0].metric("recall@20% modelo entregado", "0.607", help="252 de 415 contratos con mora capturados")
-    k[1].metric("recall@20% regla de pagos", "0.390", delta="+0.217 a favor del modelo")
-    k[2].metric("AUC modelo / regla", "0.904 / 0.814")
-    k[3].metric("Techo de recall@20%", f"{findings_data.RECALL_CEILING:.2f}", help="Con ~30% de tasa base")
+    k[0].metric("recall@20% modelo entregado", f"{ref['modelo'][2]:.3f}",
+                help=f"{ref['modelo'][0]} de {ref['modelo'][1]} contratos con mora capturados (cortes 4 y 11 de octubre)")
+    k[1].metric("recall@20% regla de pagos", f"{ref['regla'][2]:.3f}",
+                delta=f"{ref['modelo'][2] - ref['regla'][2]:+.3f} a favor del modelo",
+                help=f"{ref['regla'][0]} de {ref['regla'][1]}")
+    k[2].metric("AUC modelo", f"{cons['auc_model'][0]:.3f}-{cons['auc_model'][1]:.3f}",
+                help=f"Regla de pagos: {cons['auc_rule'][0]:.3f}-{cons['auc_rule'][1]:.3f}")
+    k[3].metric("Precisión@20%", f"{cons['precision_model'][0]:.2f}-{cons['precision_model'][1]:.2f}",
+                help="Del 20% contactado, la fracción que realmente cae en mora (por corte)")
+    st.caption(f"Cifras conservadoras: cortes del 4 y 11 de octubre ({ref['modelo'][1]} atrasos). "
+               f"Secundario, {findings_data.POOLED_LABEL}: recall@20% {pool['modelo'][2]:.3f} frente a "
+               f"{pool['regla'][2]:.3f}, AUC 0.904. Techo de recall@20%: {findings_data.RECALL_CEILING:.2f} "
+               "(con ~30% de tasa base).")
 
     st.subheader("Modelo entregado: LightGBM solo con pagos")
     st.plotly_chart(charts.recall_bars(pooled), width="stretch")
@@ -286,6 +315,8 @@ def page_hallazgos() -> None:
     st.markdown("**Por corte de prueba (todos los atrasos)**")
     st.dataframe(findings_data.fold_frame(), hide_index=True, width="stretch")
     st.caption("Los modelos con GPS empatan con el de pagos dentro del ruido (IC95%); gana el más simple.")
+
+    _robustness_block()
 
     st.subheader("Hallazgo bonus: la mora se vuelve pegajosa desde los 4 días")
     st.plotly_chart(charts.sticky_bar(findings_data.STICKY), width="stretch")

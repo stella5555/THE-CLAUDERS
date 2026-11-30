@@ -183,3 +183,14 @@ Everything is a proposal to validate in a pilot: no effect of contact or flexibi
 
 Code: `app/playbook.py` (logic), `app/pages_v005.py` (pages), `app/charts_playbook.py`; `scoring.predict` factored out of
 `scoring.score`. Tests: `tests/test_victor_playbook.py`.
+
+## v006: polish (Hallazgos page, robustness block)
+
+UI and docs only: the pipeline, `eval/config.py` and the official `submission.csv` are untouched.
+
+| Change | Where |
+|---|---|
+| Page 5 headline is now the conservative backtest (folds Oct 4 and 11): recall@20% 0.595 (172/289) vs 0.401 (116/289) for the payment rule, AUC 0.878-0.886, precision@20% 0.83-0.89. Pooled 0.607 / 0.390 / AUC 0.904 stays as a secondary line ("promedio 3 cortes (el del 18 oct es optimista)") | `app/app.py`, `app/findings_data.py` (reuses `playbook.conservative_top20()`) |
+| New block "Robustez ante cambios de regla" on page 5: model beats the payment rule in 16 of 16 stress scenarios, delta recall +0.10 to +0.27 (CI excludes 0), adaptation 16-30 s (config edit) / under 80 s full pipeline, compact per-scenario table | `app/app.py`, `app/findings_data.py` |
+| Page 9 caption no longer repeats "alargar el plazo" | `app/pages_v005.py` |
+| Tests: headline values on page 5, robustness numbers must match `RESULTS.md` | `tests/test_victor_app.py` |
