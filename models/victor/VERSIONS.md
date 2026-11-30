@@ -205,3 +205,7 @@ Docs only (2026-11-30): the pipeline, `eval/config.py`, `RESULTS.md` and the off
 | Versions table row for v007 | `models/victor/README.md` |
 
 Every number in the log is copied from `RESULTS.md` and this file; aggregates only. From now on each version appends a dated entry to section 9 of the log.
+
+## v008 (branch `victor-v008`, 2026-11-30)
+
+- Docs fix: jury weights (50/20/20/5/5) and pre-review rubric (20/25/20/20/15) confirmed against the official hackathon rules page; BITACORA section 1.4 and risks table updated.

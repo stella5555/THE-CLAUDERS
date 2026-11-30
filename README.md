@@ -58,7 +58,7 @@ contrato, la probabilidad de llegar a **7 o más días de atraso** en las cuotas
 - No intentes identificar personas ni reconstruir domicilios o rutinas. Trabaja con rasgos agregados de comportamiento.
 - Ninguna sanción se aplica sin revisión humana: las acciones son gestiones de cobranza.
 - Al cierre del evento, **elimina todas tus copias** (locales, Kaggle y outputs).
-- El repo es **público**. Si algo sensible se subió por error, avisa de inmediato al líder: borrar el último commit no basta.
+- El repo es **privado** (desde el 2026-11-30; antes fue público). Igual trátalo como si pudiera publicarse: si algo sensible se subió por error, avisa de inmediato al líder, porque borrar el último commit no basta.
 
 ## Flujo de trabajo con ramas
 

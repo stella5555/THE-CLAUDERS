@@ -127,5 +127,6 @@ Git cannot hold both `victor` and `victor/v001` (ref conflict), so versions use 
 | v005 | Streamlit "aportes extra" from Mexican comparables: day 1-7 playbook, flexible-fee simulator, WhatsApp templates, rising-risk watchlist, pilot and fairness page |
 | v006 | Polish (UI/docs only): conservative headline figures on the Hallazgos page, rule-change robustness block, page 9 caption fix |
 | v007 | Master project log in Spanish (`BITACORA.md`): challenge, data, dated decisions, results, versions, deliverables and risks (docs only) |
+| v008 | BITACORA fix: jury weights and pre-review rubric confirmed against the official rules page |
 
 Every experiment, adopted or rejected, is logged in `VERSIONS.md`.
