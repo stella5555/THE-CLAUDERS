@@ -20,9 +20,9 @@ Versiones y PR (repo de equipo, privado): v001 #1 · v002 #2 · v005 #3 · v004 
 
 1. **0.595 frente a 0.401.** Con el 20 % de contratos priorizado capturamos **172 de 289** atrasos de 7+ días; la regla de pagos captura **116 de 289**. Cifra conservadora: cortes del 4 y 11 de octubre. (RES, "Tabla del template"; BIT §4.2; v001)
 2. **Día 4, no día 7; 54 %.** La probabilidad de que la cuota siguiente llegue a 7+ días pasa de **3.9 %** (a tiempo) a **7.3 %** (1-3 días), **29.1 %** (4-6 días) y **68.3 %** (7+). El **54 %** de los atrasos llega sin ninguna cuota abierta de 7+ días. (RES, "Hallazgo bonus"; BIT §4.6)
-3. **Techo 0.68 y precisión 0.86.** Con ~29 % de contratos en atraso, el 20 % priorizado no puede capturar más de **~0.68** (200/289 = 0.692). Dentro de ese 20 %, **172 de 200** alertas (**86 %**) fueron atrasos reales. (BIT §4.2 y §4.8; VER v004)
+3. **Techo 0.68 y precisión 0.86.** Con ~29 % de contratos en atraso, el 20 % priorizado no puede capturar más de **~0.68** (200/289 = 0.692 en los cortes conservadores; 0.677 pooled). Dentro de ese 20 %, **172 de 200** alertas (**86 %**) fueron atrasos reales; si solo se cuentan atrasos nuevos, la precisión baja a **0.70** (RES, "solo atrasos nuevos"). (BIT §4.2, §4.5 y §4.8; VER v004)
 4. **GPS: +0.000.** Agregar GPS al modelo de pagos cambia el recall@20 % en **+0.000** (IC95 % [−0.008, +0.012]). Solo GPS llega a **0.337** (azar: 0.200): hay información, pero no suma sobre los pagos. La caída de uso es simultánea, no anticipada. (RES, "Notas"; BIT §4.4)
-5. **Cambio de regla: 351 exactos y 16 de 16.** La exclusión por mora reproduce **exactamente los 351** contratos de la plantilla (147 excluidos, 0 diferencias). En el Entregable 2 el modelo por cuota captura **166 de 229 = 0.725** frente a 0.703 del score de contrato replicado. El modelo supera a la regla de pagos en **16 de 16** escenarios de regla (Δ recall +0.097 a +0.270). (BIT §4.9 y §4.7; VER v009, v011, v003)
+5. **Cambio de regla: 351 exactos y 16 de 16.** La exclusión por mora reproduce **exactamente los 351** contratos de la plantilla (147 excluidos, 0 diferencias). En el Entregable 2 el modelo por cuota captura **166 de 229 = 0.725** frente a 0.703 del score de contrato replicado (5 capturas más: dentro del ruido, ver pregunta 6.2). El modelo supera a la regla de pagos en **16 de 16** escenarios de regla (Δ recall +0.097 a +0.270). (BIT §4.9 y §4.7; VER v009, v011, v003)
 
 ## Respuesta de cierre (30 segundos)
 
@@ -45,13 +45,13 @@ Fuentes de cada frase: cifra 1 y 3 arriba; día 4 en cifra 2; "sin sanciones aut
 - **Si repreguntan:** la escalera y las plantillas son propuestas; el historial no registra contactos, así que no prueba que contactar reduzca la mora (BIT §7).
 
 **1.3 ¿Cuál es el retorno (ROI) de esto?**
-- **Respuesta corta:** Podemos cuantificar cuántos atrasos más se alcanzan con la misma capacidad: 86 frente a 58 por cada 100 contactos en una cartera de 498. No podemos cuantificar soles, porque no conocemos el costo de un contacto ni el de un atraso, ni cuántos atrasos evita una llamada.
+- **Respuesta corta:** Podemos cuantificar, con las tasas del backtest, cuántos atrasos más se alcanzan con la misma capacidad: 86 frente a 58 por cada 100 contactos en una cartera como la de los 498 contratos del reto (no es la cartera actual de Millennium). No podemos cuantificar soles, porque no conocemos el costo de un contacto ni el de un atraso, ni cuántos atrasos evita una llamada.
 - **Prueba:** Página 10 de la app, "Impacto en cobranza" (v013): 20 % de 498 = 100 contactos; atrasos esperados 498 × 29 % (289/996 contrato-cortes) ≈ 144.5; modelo 0.595 → 86.0; regla 0.401 → 58.0; azar 28.9 (`impact.py`, `tests/test_victor_impact.py`). Los montos en soles solo aparecen con supuestos del usuario y con la fórmula visible. Brecha reconocida: la cartera, la mora actual por cohorte y la cobranza de Millennium no son públicas (INF-MIL, "Brechas de datos", puntos 1, 2 y 7).
 - **Si repreguntan:** la calculadora da el punto de equilibrio sin suponer efecto: `% evitado mínimo = costo por contacto / (precisión × costo de un atraso)`. Ejemplo ilustrativo, no medido: S/ 5 por contacto y S/ 200 por atraso exigen evitar 2.9 % de los atrasos alcanzados con el modelo, frente a 4.3 % con la regla.
 
 **1.4 ¿Cuánto cuesta un contacto frente a un atraso de 7+ días?**
 - **Respuesta corta:** No lo sabemos y no lo inventamos: ningún comparable publica esos costos ni su efecto en mora. Dejamos ambos como supuestos editables y calculamos cuánto debería evitar un contacto para pagarse.
-- **Prueba:** INF-MX §5 ("Qué NO decir"): "No afirmar que la flexibilidad o el contacto temprano reducen la mora"; "no hay mora ni recovery publicados por ningún comparable mexicano". INF-MIL, "Brechas", punto 7 (política de cobranza, canales y tasa de contacto sin datos públicos). Página 7 (simulador de cuota flexible, v005 #3) usa la misma lógica de punto de equilibrio `δ* = C/L` (VER v005).
+- **Prueba:** INF-MX §5 ("Qué NO decir"): "No afirmar que la flexibilidad o el contacto temprano reducen la mora"; "no hay mora ni recovery publicados por ningún comparable mexicano". INF-MIL, "Brechas", punto 7 (política de cobranza, canales y tasa de contacto sin datos públicos). Página 7 (simulador de cuota flexible, v005 #3) usa la misma lógica de punto de equilibrio, `δ* = S·d·w / L` (VER v005).
 - **Si repreguntan:** ofrecemos medirlo: piloto aleatorizado de 8 semanas (pregunta 11.1).
 
 ## 2. Datos (4 preguntas)
@@ -71,7 +71,7 @@ Fuentes de cada frase: cifra 1 y 3 arriba; día 4 en cifra 2; "sin sanciones aut
 
 **2.4 ¿Cómo manejan la anonimización y la confidencialidad?**
 - **Respuesta corta:** Los datos están anonimizados por Millennium y los tratamos como confidenciales: dataset privado de Kaggle, nada de datos en el repositorio, y la demo usa clientes ficticios. Al cierre se eliminan todas las copias.
-- **Prueba:** RAÍZ, "Datos confidenciales (Ley 29733)": el `.gitignore` bloquea parquet, Excel, CSV y tokens; notebooks sin outputs (`nbstripout`). BIT §3 (2026-11-29: dataset privado versión 2). README de la app: ~150 contratos ficticios (`DEMO0001`...), el modo real es solo local y desactiva el LLM. Consultas privadas a Millennium (respuesta del equipo): Kaggle permitido si es privado, sin publicar salidas, sin credenciales, y borrar al final. Pendiente documentado: quién borra y cuándo (BIT §7, "Borrar datos al cierre").
+- **Prueba:** RAÍZ, "Datos confidenciales (Ley 29733)": el `.gitignore` bloquea parquet, Excel, CSV y tokens; notebooks sin outputs (`nbstripout`). BIT §3 (2026-11-29: dataset privado versión 2). README de la app: ~150 contratos ficticios (`DEMO0001`...), el modo real es solo local y desactiva el LLM. Consulta privada del equipo a Millennium (no está documentada en el repo): Kaggle permitido si es privado, sin publicar salidas, sin credenciales, y borrar al final. Pendiente documentado: quién borra y cuándo (BIT §7, "Borrar datos al cierre").
 
 ## 3. Modelo (4 preguntas)
 
@@ -85,7 +85,7 @@ Fuentes de cada frase: cifra 1 y 3 arriba; día 4 en cifra 2; "sin sanciones aut
 
 **3.3 ¿Por qué no deep learning?**
 - **Respuesta corta:** Con ~500 contratos y ~2,400 filas de entrenamiento, una red no tiene información suficiente para ganar; y no podríamos explicar cada alerta a cobranzas. Además probamos técnicas más ricas y todas convergen al mismo techo.
-- **Prueba:** `final_summary.json`: `n_train` 2,396. VER v012: de los notebooks públicos revisados, se descartó el transformer de AMEX (571 votos) porque "~500 contratos is too little for a network". Cuatro formulaciones (binaria, tiempo al evento, ordinal, cadena de Markov) dan 164-167/229 en el E2 (VER v012, "Interpretation").
+- **Prueba:** `final_summary.json`: `n_train` 2,396. VER v012: de los notebooks públicos revisados, se descartó el transformer de AMEX (571 votos) porque "~500 contratos is too little for a network". Tres formulaciones (binaria, tiempo al evento, ordinal) dan 164-167/229 en el E2, y la cadena de Markov sola llega a 136/229 (0.595) pero no suma sobre el LightGBM (VER v012, "Interpretation" y tabla E2).
 
 **3.4 ¿Las probabilidades están calibradas?**
 - **Respuesta corta:** El ranking es lo fiable y está bien calibrado: ECE 0.013. Pero las probabilidades reflejan la tasa base de entrenamiento (28.9 % en el E1), que en noviembre puede diferir.
@@ -101,7 +101,7 @@ Fuentes de cada frase: cifra 1 y 3 arriba; día 4 en cifra 2; "sin sanciones aut
 **4.2 ¿Cómo saben que no hay fuga de información (leakage)?**
 - **Respuesta corta:** Con reglas y con tests: los pagos se reconstruyen al corte (una cuota pagada después cuenta como abierta) y el GPS solo usa días anteriores. Hay tests que fallan si una variable cambia con hechos posteriores al corte.
 - **Prueba:** RES, "Features": "Confirmación de corte temporal: sí". `tests/test_victor_leakage.py` (16 tests, entre ellos `test_payment_features_ignore_everything_after_as_of`, `test_gps_rows_on_or_after_as_of_are_ignored`, `test_final_cutoff_features_use_only_prior_gps`, `test_hazard_table_counts_only_outcomes_known_at_as_of`); `tests/test_victor_e2.py` (sin pagos posteriores al corte, sin GPS más allá del corte + 7). v001, v004, v009.
-- **Límite honesto:** no tenemos una revisión externa independiente documentada; las verificaciones son los tests, la reproducción byte a byte (pregunta 11.3) y un segundo modelo por cuota hecho por otro integrante (Andrés, PR #11: logística por cuota 167/228 = 0.732, con IC que incluyen 0 frente a la regla y al enfoque por contrato; `models/andres/RESULTS.md`).
+- **Límite honesto:** no hay una auditoría externa humana ni revisión formal de terceros. Lo que sí hubo: los tests, el paso "Review" del flujo del equipo en cada versión (tests en verde, chequeo de fuga y de secretos; README, "Flujo de versiones"), revisiones de código automatizadas con contexto limpio sobre cada PR (fuga y seguridad) y la reproducción byte a byte en Kaggle (pregunta 11.3). Esas revisiones automatizadas las hizo el equipo y no son un tercero.
 
 **4.3 ¿Por qué la cifra titular es 0.595 y no 0.607? ¿El corte del 18 de octubre es optimista?**
 - **Respuesta corta:** Sí, el corte del 18 de octubre tiene censura a la derecha y sale optimista, así que el titular usa solo los cortes del 4 y 11 de octubre (0.595); el promedio de 3 cortes (0.607) es línea secundaria.
@@ -135,12 +135,14 @@ Fuentes de cada frase: cifra 1 y 3 arriba; día 4 en cifra 2; "sin sanciones aut
 
 **6.1 ¿Qué cambió y cuándo?**
 - **Respuesta corta:** El 30 de noviembre Millennium anunció un Entregable 2: una probabilidad por cuota (702 filas, 351 contratos × 2 cuotas), con positivo = pagada con 7+ días de atraso o impaga al 30 de noviembre, y sin los contratos en mora al corte. El Entregable 1 no cambia.
-- **Prueba:** Reto, `cambio_regla_2026-11-30.md`; BIT §1.6. También se permite la semana extra de GPS (hasta el 8 de noviembre); los pagos siguen solo hasta el 1 de noviembre. Implementado en v009 (#10; commit del 2026-11-30 21:37, Lima). La hora exacta del anuncio no está documentada en las fuentes.
+- **Prueba:** Reto, `cambio_regla_2026-11-30.md`; BIT §1.6. También se permite la semana extra de GPS (hasta el 8 de noviembre); los pagos siguen solo hasta el 1 de noviembre. Implementado en v009 (#10; commit del 2026-11-30 21:37, Lima). Según una nota interna del equipo el anuncio fue el 30 de noviembre a las 20:32 (Lima); no hay captura oficial de esa hora.
 
 **6.2 ¿Ajustaron su lógica por el cambio, y por qué?**
 - **Respuesta corta:** Sí, en el Entregable 2 y no en el 1: cambiamos la población (solo contratos sin mora al corte), la etiqueta (7+ días o impaga a corte + 29) y la granularidad (cuota, no contrato). Después intentamos separar mejor las dos cuotas y no mejoró, así que mantuvimos el modelo más simple.
 - **Prueba:** BIT §4.9 y RES, "Entregable 2". La exclusión por mora aplicada al 2026-11-01 reproduce **exactamente los 351 contratos** (147 excluidos, 0 diferencias; VER v009). Backtest conservador: modelo por cuota 166/229 = 0.725 frente a 161/229 = 0.703 del score de contrato replicado. v011 (20 variantes, ninguna adoptada) y v012 (técnicas de Kaggle, ninguna adoptada).
 - **Límite honesto:** el 86 % de los contratos recibe casi el mismo score en sus dos cuotas (solo el 14.2 % tiene scores distintos; `e2_summary.json`, `share_contracts_with_distinct_installment_scores`). El valor viene de la población y la etiqueta, no de separar cuotas.
+- **Si repreguntan (¿es significativa la mejora de 0.725 sobre 0.703?):** no. Son 5 capturas más sobre 229; en el agregado de 3 cortes la diferencia entre el modelo por cuota con GPS y el score de contrato replicado es +0.028 con IC95 % [−0.019, +0.052], que incluye 0 (RES, "Entregable 2"). Las variantes son equivalentes dentro del ruido; lo que cambia es que el modelo respeta la población y la etiqueta nuevas.
+- **Si repreguntan (¿hay otro modelo por cuota con mejor cifra?):** hay una rama del equipo (Andrés, `models/andres/RESULTS.md`, PR #11 fusionado): regresión logística por cuota solo con pagos, 167/228 = 0.732 en los mismos cortes 10-04 y 10-11. No es comparable con nuestro 0.725: su regla de pagos es otra (151/228 = 0.662 frente a nuestro 161/229 = 0.703 del score replicado), reutiliza las variables de pagos de Victor, se eligió con los mismos cortes con que se reporta (cifra algo optimista, lo dice su propio RESULTS) y sus IC incluyen 0 frente a la regla (+0.055 [−0.005, +0.116]) y frente al enfoque por contrato (+0.023 [−0.009, +0.065]). No es el modelo entregado ni lo verificamos de forma independiente.
 
 **6.3 ¿Probaron la semana extra de GPS? ¿Ayudó?**
 - **Respuesta corta:** Sí, como variante explícita, y no ayuda de forma distinguible del ruido: −0.007 de recall (IC95 % [−0.020, +0.031]); el AUC sube +0.013 pero eso es mejor ranking global, no mejor top 20 %. No la usamos en el modelo entregado.
@@ -169,7 +171,7 @@ Fuentes de cada frase: cifra 1 y 3 arriba; día 4 en cifra 2; "sin sanciones aut
 - **Si repreguntan:** la regla evita elegir la mejor de muchas pruebas: por ejemplo, v004 exigía +0.010 de recall mínimo y que ningún corte perdiera capturas.
 
 **8.2 ¿Por qué convergen todos a ~164-167 de 229? ¿Qué significa?**
-- **Respuesta corta:** Cuatro formulaciones distintas de la misma etiqueta (binaria, tiempo al evento, ordinal, cadena de Markov) llegan al mismo resultado: es un techo de información en ~1,500 filas de historial, no un problema del algoritmo.
+- **Respuesta corta:** Tres formulaciones distintas de la misma etiqueta (binaria, tiempo al evento, ordinal) llegan al mismo resultado, y la cadena de Markov, usada como variables dentro del LightGBM, también (164/229): es un techo de información en ~1,500 filas de historial, no un problema del algoritmo. La cadena de Markov sola queda en 136/229.
 - **Prueba:** VER v012, "Interpretation": 164-167 de 229 cuando están bien reguladas y 156-160 cuando persiguen severidad. VER v004: de los 117 positivos fuera del top 20 %, 106 tenían algún atraso visible y 11 historial limpio: pierden contra contratos más extremos, no son invisibles.
 
 **8.3 ¿Qué mejoraría el modelo?**
@@ -223,7 +225,7 @@ Fuentes de cada frase: cifra 1 y 3 arriba; día 4 en cifra 2; "sin sanciones aut
 
 **11.3 ¿Es reproducible? ¿Quién puede ejecutarlo?**
 - **Respuesta corta:** Sí, byte a byte: el notebook de Kaggle ejecuta el repositorio fijado a un SHA exacto y produce los mismos dos CSV que la corrida local. El repositorio es privado, y las bases dicen que las soluciones quedan con licencia MIT para que el sponsor las evalúe y las pilotee.
-- **Prueba:** `predicciones_contrato.csv` md5 `64ffbe4efa0043670307b6a700302412` y `predicciones_cuota.csv` md5 `b8cab98c4e59900f4f2e876c89a005df`, idénticos en la corrida local y en la corrida de Kaggle del runner victor-v009 (comparados el 2026-12-01). README ("Release to Kaggle", runner fijado a SHA; v002 #2, v009, v010 #12). Bases, sección 06: "Open source con licencia MIT". Kaggle permitido si es privado (consulta privada a Millennium).
+- **Prueba:** `predicciones_contrato.csv` md5 `64ffbe4efa0043670307b6a700302412` y `predicciones_cuota.csv` md5 `b8cab98c4e59900f4f2e876c89a005df`, idénticos en la corrida local y en la corrida de Kaggle del runner victor-v009 (comparados el 2026-12-01). README ("Release to Kaggle", runner fijado a SHA; v002 #2, v009, v010 #12). Bases, sección 06: "Open source con licencia MIT". Kaggle permitido si es privado (consulta privada del equipo a Millennium, no documentada en el repo).
 - **No decir:** que un tercero lo reprodujo; lo ejecutó el equipo.
 
 ## 12. Preguntas trampa (6 preguntas)
@@ -262,10 +264,11 @@ Fuentes de cada frase: cifra 1 y 3 arriba; día 4 en cifra 2; "sin sanciones aut
 |---|---|
 | Efecto de contactar o de flexibilizar sobre la mora | No hay registro de contactos ni comparable que lo publique (INF-MX §5) |
 | Costo de un contacto, costo de un atraso 7+, soles de ahorro | Millennium no publica esos datos (INF-MIL, "Brechas") |
-| Revisión externa o auditoría independiente del modelo | No está documentada; solo tests, reproducción en Kaggle y el segundo modelo de Andrés |
+| Revisión externa humana o auditoría formal del modelo | No existe; sí hubo tests, revisiones automatizadas con contexto limpio hechas por el equipo y reproducción en Kaggle |
 | Desempeño por nacionalidad o segmento; cumplimiento legal validado | La auditoría por segmento está "pendiente"; no hubo revisión legal documentada |
 | Desempeño en contratos nuevos sin historia | No se midió por separado |
 | Mora, recovery o ROI de comparables mexicanos; costo y ley de repossession en Perú | No publicados / no investigados (INF-MX §5) |
-| Hora exacta del anuncio del cambio de regla y tiempo humano de adaptación | No documentados; solo el commit de v009 (2026-11-30 21:37 Lima) |
+| Tiempo humano de adaptación al cambio de regla | No documentado; solo la nota interna del anuncio (20:32 Lima) y el commit de v009 (2026-11-30 21:37 Lima) |
+| Que el segundo modelo por cuota (rama Andrés, 0.732) sea mejor que el nuestro | Otra definición de regla de pagos, elegido con los mismos cortes, IC que incluyen 0 |
 | Costo de infraestructura, del LLM o de personal para operar | No estimado |
 | Que el GPS "no sirve" | Solo se afirma: sin valor incremental con 61 días de datos |
