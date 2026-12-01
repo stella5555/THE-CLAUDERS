@@ -8,8 +8,8 @@ Este archivo se genera con `uv run python -m models.victor.run_all`; solo contie
 | Campo | Valor |
 |---|---|
 | Autor / rama | Victor / `victor` |
-| Fecha | 2026-11-30 |
-| Commit | `8a85877` (commit con el código del pipeline) |
+| Fecha | 2026-12-01 |
+| Commit | `08d28e2` (commit con el código del pipeline) |
 | Notebook / script | `models/victor/` (paquete; comando único: `uv run python -m models.victor.run_all`) |
 | Versión del dataset Kaggle | 2 |
 | Modelo entregado | Pagos, LightGBM |
@@ -288,6 +288,33 @@ recall pooled +0.010 o más, sin empeorar los cortes conservadores ni el AUC.
 | X5 desempate: la cuota más cercana primero | 214 | 0.743 | +0.000 [-0.003, +0.004] | 166 | 0.870 |
 
 Promedio de capturados pooled con tres conjuntos de semillas: referencia 213.0; la mejor variante (x1_i2_nosel) 213.3. Ninguna supera el ruido de semillas. El desempate no cambia nada: solo 2 filas empatan en el umbral de cada corte.
+
+**v012: técnicas nuevas de Kaggle sobre el E2.** Riesgo discreto de tiempo al evento (filas persona-período), buckets ordinales y días esperados,
+cadena de Markov de estados de atraso y mezclas por rangos. Ninguna variante cumple la regla (ganancia conservadora de +0.010 o más, recall pooled y AUC sin caer, en 2 de 3 conjuntos de semillas).
+
+| Experimento v012 | Capturados conservador (/229) | recall@20% conservador | Δ cons. [IC95%] | Capturados pooled (/288) | AUC cons. | Semillas A / B / C (cons.) |
+|---|---|---|---|---|---|---|
+| v009 `e2_pay_gps_lgbm` (referencia) | 166 | 0.725 | ref. | 214 | 0.861 | 166.0 / 166.0 / 163.0 |
+| S1 riesgo discreto por día (persona-período) | 167 | 0.729 | +0.004 [-0.037, +0.035] | 215 | 0.859 | 167.0 / 165.0 / 167.0 |
+| S2 buckets ordinales (softmax, P(7+)) | 165 | 0.721 | -0.004 [-0.016, +0.033] | 213 | 0.861 | 165.0 / 166.5 / 163.0 |
+| S2 días esperados (Tweedie) | 156 | 0.681 | -0.044 [-0.071, +0.019] | 202 | 0.852 | 156.0 / 155.0 / 157.0 |
+| S2 razones de continuación | 163 | 0.712 | -0.013 [-0.035, +0.033] | 210 | 0.861 | 163.0 / 162.0 / 162.0 |
+| S3 cadena de Markov sola | 136 | 0.595 | -0.130 [-0.187, -0.049] | 163 | 0.817 | 136.2 / 136.2 / 136.2 |
+| S3 features de Markov en el LightGBM | 164 | 0.716 | -0.009 [-0.026, +0.025] | 213 | 0.861 | 164.0 / 165.0 / 164.0 |
+| S4 promedio de rangos ref. + S1 | 165 | 0.721 | -0.004 [-0.024, +0.028] | 214 | 0.863 | 165.0 / 166.0 / 163.5 |
+| S4 ref. + promedio de S1, S2, S3 | 162 | 0.707 | -0.017 [-0.034, +0.023] | 209 | 0.865 | 162.0 / 162.0 / 163.0 |
+| S4 peso aprendido en validación interna | 166 | 0.725 | +0.000 [+0.000, +0.000] | 214 | 0.862 | 166.0 / 166.0 / 163.0 |
+
+Mismas ideas sobre el E1 (solo reporte; el archivo del E1 no cambia): ninguna llega a +0.02 de recall conservador.
+
+| Variante E1 (solo reporte) | Capturados conservador (/289) | recall@20% conservador | Δ [IC95%] | AUC cons. |
+|---|---|---|---|---|
+| E1 oficial `pay_lgbm` (referencia) | 172 | 0.595 | ref. | 0.880 |
+| + features de Markov | 172 | 0.595 | +0.000 [-0.013, +0.010] | 0.881 |
+| cadena de Markov sola | 123 | 0.426 | -0.170 [-0.230, -0.104] | 0.827 |
+| riesgo discreto por cuota, agregado al contrato | 171 | 0.592 | -0.003 [-0.018, +0.015] | 0.880 |
+| buckets ordinales por cuota, agregado | 169 | 0.585 | -0.010 [-0.023, +0.022] | 0.882 |
+| promedio de rangos 75 ref. / 25 Markov | 173 | 0.599 | +0.003 [-0.012, +0.031] | 0.883 |
 
 Pasos pareados (recall@20% pooled): (b) vs (a) +0.017 (IC95% [-0.012, +0.036], P(Δ>0) = 0.77); (c) vs (b) +0.010 (IC95% [-0.025, +0.036], P(Δ>0) = 0.60);
 (d) vs (c) -0.007 (IC95% [-0.020, +0.031], P(Δ>0) = 0.59).

@@ -464,6 +464,57 @@ recall pooled +0.010 o más, sin empeorar los cortes conservadores ni el AUC.
 """
 
 
+V012_MAIN = [("ref_v009", "v009 `e2_pay_gps_lgbm` (referencia)"), ("s1_hz400", "S1 riesgo discreto por día (persona-período)"),
+             ("s2a_mc_p7", "S2 buckets ordinales (softmax, P(7+))"), ("s2c_tweedie", "S2 días esperados (Tweedie)"),
+             ("s2d_contratio", "S2 razones de continuación"), ("s3a_mk_p7", "S3 cadena de Markov sola"),
+             ("s3b_lgbm_mk", "S3 features de Markov en el LightGBM"), ("s4a_ref_s1", "S4 promedio de rangos ref. + S1"),
+             ("s4e_ref_all3_50", "S4 ref. + promedio de S1, S2, S3"), ("s4f_learned", "S4 peso aprendido en validación interna")]
+
+
+def _v012_markdown(out) -> str:
+    rp = out / "v012_results.csv"
+    if not rp.exists():
+        return ""
+    r = pd.read_csv(rp).set_index("model")
+    ref = r.loc["ref_v009"]
+    lines = ["| Experimento v012 | Capturados conservador (/%d) | recall@20%% conservador | Δ cons. [IC95%%] | Capturados pooled (/%d) | AUC cons. | Semillas A / B / C (cons.) |"
+             % (ref["pos_cons"], ref["pos_pooled"]), "|---|---|---|---|---|---|---|"]
+    for k, lab in V012_MAIN:
+        x = r.loc[k]
+        d = "ref." if k == "ref_v009" else f"{x['recall_cons'] - ref['recall_cons']:+.3f} [{x['d_cons_lo']:+.3f}, {x['d_cons_hi']:+.3f}]"
+        lines.append(f"| {lab} | {x['cap_cons']:.0f} | {x['recall_cons']:.3f} | {d} | {x['cap_pooled']:.0f} | {x['auc_cons']:.3f} | "
+                     f"{x['cap_cons_A']:.1f} / {x['cap_cons_B']:.1f} / {x['cap_cons_C']:.1f} |")
+    adopted = [m for m in r.index if bool(r.loc[m, "ADOPT"])]
+    verdict = ("Ninguna variante cumple la regla (ganancia conservadora de +0.010 o más, recall pooled y AUC sin caer, en 2 de 3 conjuntos de semillas)."
+               if not adopted else f"Cumplen la regla: {', '.join(adopted)}.")
+    e1 = ""
+    ep = out / "v012_e1_results.csv"
+    if ep.exists():
+        q = pd.read_csv(ep).set_index("model")
+        e1r = q.loc["e1_ref_pay_lgbm"]
+        e1l = ["| Variante E1 (solo reporte) | Capturados conservador (/%d) | recall@20%% conservador | Δ [IC95%%] | AUC cons. |" % e1r["pos_cons"], "|---|---|---|---|---|"]
+        for k, lab in [("e1_ref_pay_lgbm", "E1 oficial `pay_lgbm` (referencia)"), ("e1_s3_feat", "+ features de Markov"),
+                       ("e1_s3_markov", "cadena de Markov sola"), ("e1_s1_hazard", "riesgo discreto por cuota, agregado al contrato"),
+                       ("e1_s2a_mc_p7", "buckets ordinales por cuota, agregado"), ("e1_s4_ref_s3_75", "promedio de rangos 75 ref. / 25 Markov")]:
+            x = q.loc[k]
+            d = "ref." if k == "e1_ref_pay_lgbm" else f"{x['recall_cons'] - e1r['recall_cons']:+.3f} [{x['d_cons_lo']:+.3f}, {x['d_cons_hi']:+.3f}]"
+            e1l.append(f"| {lab} | {x['cap_cons']:.0f} | {x['recall_cons']:.3f} | {d} | {x['auc_cons']:.3f} |")
+        best_gain = float((q["recall_cons"] - e1r["recall_cons"]).drop("e1_ref_pay_lgbm").max())
+        e1_txt = ("ninguna llega a +0.02 de recall conservador" if best_gain < 0.02
+                  else f"la mejor gana {best_gain:+.3f} de recall conservador (se propone, no se aplica)")
+        e1 = f"""
+Mismas ideas sobre el E1 (solo reporte; el archivo del E1 no cambia): {e1_txt}.
+
+{chr(10).join(e1l)}
+"""
+    return f"""
+**v012: técnicas nuevas de Kaggle sobre el E2.** Riesgo discreto de tiempo al evento (filas persona-período), buckets ordinales y días esperados,
+cadena de Markov de estados de atraso y mezclas por rangos. {verdict}
+
+{chr(10).join(lines)}
+{e1}"""
+
+
 def results_markdown() -> str:
     """Aggregate-only E2 section for RESULTS.md (empty when E2 has not been run)."""
     out = paths.output_dir()
@@ -526,7 +577,7 @@ Recall@20% por corte:
 Base de cada fold:
 
 {chr(10).join(br)}
-{_conservative_markdown(out)}{_v011_markdown(out)}
+{_conservative_markdown(out)}{_v011_markdown(out)}{_v012_markdown(out)}
 Pasos pareados (recall@20% pooled): (b) vs (a) {step('e2_pay_lgbm', BROADCAST)}; (c) vs (b) {step('e2_pay_gps_lgbm', 'e2_pay_lgbm')};
 (d) vs (c) {step('e2_pay_gps_x_lgbm', 'e2_pay_gps_lgbm')}.
 
