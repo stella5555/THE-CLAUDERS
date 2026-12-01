@@ -417,3 +417,25 @@ now also prints the v012 aggregates (E2 table and the E1 report-only table) when
 **Interpretation.** Four different formulations of the same label (binary, time-to-event, ordinal, Markov chain) converge to 164-167 of 229 on the conservative folds when they are well regularised, and to
 156-160 when they chase severity. That is the signature of an information ceiling in about 1,500 training rows of payment history, not of a modelling gap: the techniques re-express the same lateness
 history. The Markov chain is a useful, explainable stand-alone baseline (0.595 conservative recall for E2 from one state per installment) but adds nothing on top of the LightGBM.
+
+## v013 (branch `victor-v013`, 2026-12-01)
+
+**Goal.** Prepare the team for the Q&A of the final (2 minutes after a 4-minute pitch) and make the business impact tangible without inventing numbers. Docs and UI only:
+the pipeline, `eval/config.py`, `RESULTS.md` and the official CSVs are untouched.
+
+| Piece | Where |
+|---|---|
+| A. Jury Q&A guide in Spanish: 44 likely questions in 12 groups, each with a spoken short answer, the evidence (exact number, source file/section, version/PR) and an optional follow-up; the 5 figures everybody must know, a 30-second closing answer and a table of claims we cannot back | `models/victor/PREGUNTAS_JURADO.md` |
+| B. Streamlit page 10 "Impacto en cobranza": weekly contracts to manage (default 498), contact capacity (10-30%, default 20%), expected delinquencies reached per cut-off for the model, the payment rule and random, extra reached vs the rule, contacts needed to reach X% of delinquencies, precision (alerts that were real), and a money panel that shows S/ only when the user enters the assumptions (cost per contact, % of reached delinquencies prevented, cost of a 7+ delinquency), with the formulas visible and a break-even that assumes no effect | `app/impact.py` (logic), `app/pages_v013.py` (page), `app/charts_playbook.py` (curve), `app/app.py` |
+
+**Numbers used (all from `RESULTS.md`).** Conservative top-20% capture, folds 2026-10-04 and 10-11: model 172/289 = 0.595, payment rule 116/289 = 0.401, random 0.200; base rate 289/996 = 0.290.
+Other capacities (10, 15, 25, 30%) use the pooled 3-fold points of the stress test (`top_*` scenarios, 415 delinquencies: model 136, 198, 300, 330; rule 60, 109, 213, 263), which are secondary because the 10-18 fold is optimistic;
+the curve is linearly interpolated between real points (flagged on the page) and nothing is extrapolated above 30% of contracts. Entregable 2 mode: 166/229 = 0.725 vs 161/229 = 0.703 at 20% only (conservative folds, 1,526 installments).
+At the defaults (498 contracts, 20%): 100 contacts, 86.0 delinquencies reached vs 58.0 for the rule and 28.9 at random, precision 0.86 vs 0.58 vs 0.29 (`tests/test_victor_impact.py` checks these against the RESULTS tables).
+
+**Evidence discipline.** The effect of a contact on delinquency is NOT measured (no contact log) and no comparable publishes it: the "% prevented" input defaults to 0 and is labelled "supuesto a validar en piloto";
+with 0 or empty inputs no S/ figure is shown. Page 9 (pilot card) is the way to measure it. Tests: formulas by hand, break-even gives net 0, no NaN/inf over the input grid, numbers match the RESULTS tables, partial assumptions show only what they support.
+`tests/test_victor_playbook.py` page-count check updated from 9 to 10 pages.
+
+**Decision.** Adopted (docs/UI only). Official `predicciones_contrato.csv` (md5 `64ffbe4efa0043670307b6a700302412`) and `predicciones_cuota.csv` (md5 `b8cab98c4e59900f4f2e876c89a005df`) unchanged.
+

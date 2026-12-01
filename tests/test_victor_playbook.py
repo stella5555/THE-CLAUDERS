@@ -27,7 +27,7 @@ def test_new_pages_import_and_are_registered():
 
     assert callable(pages_v005.page_playbook) and callable(pages_v005.page_simulador)
     assert callable(pages_v005.page_riesgo_en_aumento) and callable(pages_v005.page_piloto_equidad)
-    assert app.PAGES[-4:] == pages_v005.PAGES_V005 and len(app.PAGES) == 9
+    assert app.PAGES[5:9] == pages_v005.PAGES_V005 and len(app.PAGES) == 10  # page 10 is v013 (test_victor_impact)
 
 
 # ----------------------------------------------------------------------------- A. ladder + capacity
