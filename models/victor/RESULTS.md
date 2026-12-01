@@ -331,3 +331,25 @@ Pasos pareados (recall@20% pooled): (b) vs (a) +0.017 (IC95% [-0.012, +0.036], P
   El historial corto (9 semanas) y los folds que comparten contratos limitan la precisión; ver los IC.
 - Archivo final: `predicciones_cuota.csv` (702 filas, columnas de la plantilla, probabilidad en [0, 1]).
   La exclusión por mora reproduce exactamente los 351 contratos de la plantilla.
+
+## Experimento v015: ¿un modelo optimizado para atrasos nuevos rinde mejor si la métrica cuenta solo atrasos nuevos?
+
+Pregunta abierta a Millennium: el recall@20 % del E1 podría contar todos los contratos que pasan a 7+ días de atraso en las cuotas del 2 al 15 de noviembre
+(incluidos los que ya estaban en mora al 1 de noviembre) o solo los atrasos nuevos. Experimento de backtest con tres evaluaciones (cortes conservadores 2026-10-04 y 2026-10-11, pooled):
+**TODOS** (etiqueta actual), **NUEVOS_A** (positivo = atraso en la ventana y no en mora al corte; los contratos en mora siguen en la lista y cuentan como negativos) y
+**NUEVOS_B** (los contratos en mora al corte salen de la lista y de la métrica). "En mora al corte" usa la definición oficial del E2 (al menos una cuota con vencimiento
+a 7 o más días del corte sin completar, `Refinanciada` incluida). Solo agregados; el CSV oficial no cambia.
+
+| Modelo (mismas features de pagos del E1) | TODOS (/289) | NUEVOS_A (/156) | NUEVOS_B (/156) |
+|---|---|---|---|
+| M0 modelo entregado | 172 (0.595) | 60 (0.385) | 99 (0.635) |
+| M1a entrenado con etiqueta de atrasos nuevos (mora = negativo) | 114 (0.394) | 110 (0.705) | 99 (0.635) |
+| M1b igual, sin las filas en mora | 172 (0.595) | 62 (0.397) | 99 (0.635) |
+| M2 penalización estricta (mora siempre al final) | 110 (0.381) | 110 (0.705) | 99 (0.635) |
+| M2 penalización de cobertura (aprendida en entrenamiento, pérdida en TODOS <= 2 pp) | 170 (0.588) | 83 (0.532) | 99 (0.635) |
+| M3 mezcla de rangos M0 + M1 aprendida | 114 (0.394) | 110 (0.705) | 99 (0.635) |
+
+Δ recall frente a M0 [IC95 % bootstrap pareado]: estricta TODOS -0.215 [-0.303, -0.133], NUEVOS_A +0.321 [+0.215, +0.436]; cobertura TODOS -0.007 [-0.044, +0.017],
+NUEVOS_A +0.147 [+0.071, +0.213]. En NUEVOS_B ninguna variante supera a M0 (mismo orden entre contratos sin mora).
+Tablas completas (precisión, AUC, tres cortes, tres conjuntos de semillas, frontera de penalización) y recomendación por respuesta de Millennium en `VERSIONS.md` (v015).
+Archivos candidatos (no oficiales, no se versionan): `predicciones_contrato_v015_nuevos_estricto.csv` y `predicciones_contrato_v015_cobertura.csv`.

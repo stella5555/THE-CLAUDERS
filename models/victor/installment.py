@@ -515,6 +515,46 @@ cadena de Markov de estados de atraso y mezclas por rangos. {verdict}
 {e1}"""
 
 
+def _v015_markdown(out) -> str:
+    """v015 experiment (E1 for NEW delinquencies only); reads the aggregates written by experiments/run_v015.py."""
+    rp = out / "exp_v015" / "v015_results.csv"
+    if not rp.exists():
+        return ""
+    r = pd.read_csv(rp).set_index(["variant", "model"])
+    names = [("M0", "M0 modelo entregado"),
+             ("M1a", "M1a entrenado con etiqueta de atrasos nuevos (mora = negativo)"),
+             ("M1b", "M1b igual, sin las filas en mora"),
+             ("M2_strict", "M2 penalización estricta (mora siempre al final)"),
+             ("M2_hedge", "M2 penalización de cobertura (aprendida en entrenamiento, pérdida en TODOS <= 2 pp)"),
+             ("M3", "M3 mezcla de rangos M0 + M1 aprendida")]
+    cell = lambda v, m: "%g (%.3f)" % (r.loc[(v, m), "cons_captured"], r.loc[(v, m), "cons_recall"])  # noqa: E731
+    pos = {v: int(r.loc[(v, "M0"), "cons_positives"]) for v in ("ALL", "NEW_A", "NEW_B")}
+    lines = ["| Modelo (mismas features de pagos del E1) | TODOS (/%d) | NUEVOS_A (/%d) | NUEVOS_B (/%d) |" % (pos["ALL"], pos["NEW_A"], pos["NEW_B"]),
+             "|---|---|---|---|"]
+    lines += [f"| {lab} | {cell('ALL', m)} | {cell('NEW_A', m)} | {cell('NEW_B', m)} |" for m, lab in names]
+
+    def d(v, m, tag="cons"):
+        x = r.loc[(v, m)]
+        return "%+.3f [%+.3f, %+.3f]" % (x[f"{tag}_recall"] - r.loc[(v, "M0"), f"{tag}_recall"],
+                                         x[f"{tag}_d_recall_lo"], x[f"{tag}_d_recall_hi"])
+    return f"""
+## Experimento v015: ¿un modelo optimizado para atrasos nuevos rinde mejor si la métrica cuenta solo atrasos nuevos?
+
+Pregunta abierta a Millennium: el recall@20 % del E1 podría contar todos los contratos que pasan a 7+ días de atraso en las cuotas del 2 al 15 de noviembre
+(incluidos los que ya estaban en mora al 1 de noviembre) o solo los atrasos nuevos. Experimento de backtest con tres evaluaciones (cortes conservadores 2026-10-04 y 2026-10-11, pooled):
+**TODOS** (etiqueta actual), **NUEVOS_A** (positivo = atraso en la ventana y no en mora al corte; los contratos en mora siguen en la lista y cuentan como negativos) y
+**NUEVOS_B** (los contratos en mora al corte salen de la lista y de la métrica). "En mora al corte" usa la definición oficial del E2 (al menos una cuota con vencimiento
+a 7 o más días del corte sin completar, `Refinanciada` incluida). Solo agregados; el CSV oficial no cambia.
+
+{chr(10).join(lines)}
+
+Δ recall frente a M0 [IC95 % bootstrap pareado]: estricta TODOS {d('ALL', 'M2_strict')}, NUEVOS_A {d('NEW_A', 'M2_strict')}; cobertura TODOS {d('ALL', 'M2_hedge')},
+NUEVOS_A {d('NEW_A', 'M2_hedge')}. En NUEVOS_B ninguna variante supera a M0 (mismo orden entre contratos sin mora).
+Tablas completas (precisión, AUC, tres cortes, tres conjuntos de semillas, frontera de penalización) y recomendación por respuesta de Millennium en `VERSIONS.md` (v015).
+Archivos candidatos (no oficiales, no se versionan): `predicciones_contrato_v015_nuevos_estricto.csv` y `predicciones_contrato_v015_cobertura.csv`.
+"""
+
+
 def results_markdown() -> str:
     """Aggregate-only E2 section for RESULTS.md (empty when E2 has not been run)."""
     out = paths.output_dir()
@@ -577,7 +617,7 @@ Recall@20% por corte:
 Base de cada fold:
 
 {chr(10).join(br)}
-{_conservative_markdown(out)}{_v011_markdown(out)}{_v012_markdown(out)}
+{_conservative_markdown(out)}{_v011_markdown(out)}{_v012_markdown(out)}{_v015_markdown(out)}
 Pasos pareados (recall@20% pooled): (b) vs (a) {step('e2_pay_lgbm', BROADCAST)}; (c) vs (b) {step('e2_pay_gps_lgbm', 'e2_pay_lgbm')};
 (d) vs (c) {step('e2_pay_gps_x_lgbm', 'e2_pay_gps_lgbm')}.
 

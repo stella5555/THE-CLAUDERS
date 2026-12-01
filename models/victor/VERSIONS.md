@@ -442,3 +442,135 @@ with 0 or empty inputs no S/ figure is shown. Page 9 (pilot card) is the way to 
 ## v014 (branch `victor-v014`, 2026-12-01)
 
 - Docs: BITACORA versions table statuses updated (v009, v011, v012, v013 integrated) and a log of the independent fresh-context reviews run before each merge.
+
+## v015 (branch `victor-v015`, 2026-12-01)
+
+**Question.** Millennium has not yet said whether the E1 Recall@20% counts every contract that goes 7+ days late on
+the installments due 2-15 Nov (including contracts already in arrears at 1 Nov) or only NEW delinquencies (the web
+text says "cuántos de los nuevos atrasos reales quedaron dentro"). Would an E1 model optimised for NEW delinquencies
+rank better under a "new only" evaluation, without hurting the "all" evaluation too much? Experiment only: the
+official `predicciones_contrato.csv` (md5 `64ffbe4efa0043670307b6a700302412`) is unchanged and `final.py` is untouched.
+
+**Evaluation variants** (walk-forward, folds 2026-10-04 / 10-11 / 10-18, conservative = first two; `experiments/new_delinq.py`).
+"In arrears at the as-of date" is the official E2 definition (`installment.arrears_contracts`: at least one installment due
+on or before as_of - 7 days not completed by as_of, `Refinanciada` included). Arrears contracts per fold: 109 / 124 / 111 of 498 / 498 / 404 (positive rate 57-61% vs 20-21% for the rest).
+- **ALL**: the current E1 label over every contract (as today).
+- **NEW_A**: positive = ALL positive AND not in arrears at as_of. Arrears contracts stay in the ranked list and count as negatives, so they can occupy top-20% slots (mimics a "new only" evaluation on the full 492 list).
+- **NEW_B**: arrears contracts removed from the list and from the metric (closest to the E2 population).
+
+**Models** (E1 payment features unchanged, censored at as_of, in-fold top-14 selection, 5-seed LightGBM; `experiments/run_v015.py`).
+M0 = shipped model (reproduces 83/89/80 per fold). M1a = trained on the NEW label with arrears rows as negatives; M1b = same with arrears rows dropped from training.
+M2 = M0 plus a rank penalty on arrears contracts (score = percentile rank of M0 minus delta x in_arrears): strict (delta = 2, arrears always below the rest), soft (fixed 0.2), learned (delta from a grid, maximising NEW_A recall on inner out-of-fold scores) and hedge (largest grid delta whose inner out-of-fold ALL recall loss is at most 2 pp, the repo's "not clearly worse" bound).
+M3 = rank blend of M0 and M1 (variant and weight learned on inner out-of-fold scores). M4 = M3 + learned penalty (extra).
+Everything learned uses the training folds only, through an inner walk-forward (train on folds before j, score fold j); for the first test fold that is a single inner fold.
+CIs: paired cluster bootstrap vs M0 (1000 draws, seed set A); last column shows the captured count under three disjoint seed sets.
+
+**Results, conservative folds (10-04, 10-11): ALL**
+
+| Model | Captured / positives | recall@20% | Δ recall vs M0 [95% CI] | precision@20% | AUC | Δ AUC vs M0 [95% CI] | Captured, seed sets A / B / C |
+|---|---|---|---|---|---|---|---|
+| M0 shipped (ALL label) | 172/289 | 0.595 | ref. | 0.860 | 0.880 | ref. | 172 / 172 / 172 |
+| M1a NEW label, arrears as negatives | 114/289 | 0.394 | -0.201 [-0.287, -0.121] | 0.570 | 0.539 | -0.340 [-0.410, -0.279] | 114 / 114 / 114 |
+| M1b NEW label, arrears dropped | 172/289 | 0.595 | +0.000 [-0.014, +0.015] | 0.860 | 0.879 | -0.001 [-0.005, +0.004] | 172 / 171 / 171 |
+| M2 strict penalty on M0 | 110/289 | 0.381 | -0.215 [-0.303, -0.133] | 0.550 | 0.522 | -0.358 [-0.432, -0.290] | 110 / 111 / 110 |
+| M2 soft penalty (0.2) on M0 | 153/289 | 0.529 | -0.066 [-0.101, -0.020] | 0.765 | 0.860 | -0.020 [-0.032, -0.009] | 153 / 154 / 153 |
+| M2 learned penalty on M0 (NEW_A objective) | 110/289 | 0.381 | -0.215 [-0.303, -0.133] | 0.550 | 0.522 | -0.358 [-0.432, -0.290] | 110 / 111 / 110 |
+| M2 hedge penalty on M0 (ALL loss <= 2 pp) | 170/289 | 0.588 | -0.007 [-0.044, +0.017] | 0.850 | 0.874 | -0.006 [-0.014, +0.001] | 170 / 167 / 169 |
+| M3 learned rank blend M0+M1 | 114/289 | 0.394 | -0.201 [-0.287, -0.121] | 0.570 | 0.540 | -0.340 [-0.409, -0.277] | 114 / 114 / 114 |
+| M4 blend + learned penalty | 110/289 | 0.381 | -0.215 [-0.302, -0.135] | 0.550 | 0.507 | -0.373 [-0.449, -0.304] | 110 / 111 / 111 |
+
+**NEW_A, conservative folds (10-04, 10-11)**
+
+| Model | Captured / positives | recall@20% | Δ recall vs M0 [95% CI] | precision@20% | AUC | Δ AUC vs M0 [95% CI] | Captured, seed sets A / B / C |
+|---|---|---|---|---|---|---|---|
+| M0 shipped (ALL label) | 60/156 | 0.385 | ref. | 0.300 | 0.708 | ref. | 60 / 60 / 60 |
+| M1a NEW label, arrears as negatives | 110/156 | 0.705 | +0.321 [+0.217, +0.432] | 0.550 | 0.862 | +0.155 [+0.125, +0.186] | 110 / 110 / 110 |
+| M1b NEW label, arrears dropped | 62/156 | 0.397 | +0.013 [-0.015, +0.036] | 0.310 | 0.707 | -0.001 [-0.006, +0.006] | 62 / 61 / 61 |
+| M2 strict penalty on M0 | 110/156 | 0.705 | +0.321 [+0.215, +0.436] | 0.550 | 0.881 | +0.173 [+0.143, +0.207] | 110 / 111 / 110 |
+| M2 soft penalty (0.2) on M0 | 91/156 | 0.583 | +0.199 [+0.114, +0.306] | 0.455 | 0.797 | +0.089 [+0.073, +0.109] | 91 / 91 / 92 |
+| M2 learned penalty on M0 (NEW_A objective) | 110/156 | 0.705 | +0.321 [+0.215, +0.436] | 0.550 | 0.881 | +0.173 [+0.143, +0.207] | 110 / 111 / 110 |
+| M2 hedge penalty on M0 (ALL loss <= 2 pp) | 83/156 | 0.532 | +0.147 [+0.071, +0.213] | 0.415 | 0.767 | +0.059 [+0.048, +0.072] | 83 / 87 / 83 |
+| M3 learned rank blend M0+M1 | 110/156 | 0.705 | +0.321 [+0.217, +0.432] | 0.550 | 0.867 | +0.159 [+0.129, +0.191] | 110 / 110 / 110 |
+| M4 blend + learned penalty | 110/156 | 0.705 | +0.321 [+0.213, +0.434] | 0.550 | 0.877 | +0.169 [+0.137, +0.204] | 110 / 111 / 111 |
+
+**NEW_B, conservative folds (10-04, 10-11)**
+
+| Model | Captured / positives | recall@20% | Δ recall vs M0 [95% CI] | precision@20% | AUC | Δ AUC vs M0 [95% CI] | Captured, seed sets A / B / C |
+|---|---|---|---|---|---|---|---|
+| M0 shipped (ALL label) | 99/156 | 0.635 | ref. | 0.647 | 0.830 | ref. | 99 / 98 / 100 |
+| M1a NEW label, arrears as negatives | 99/156 | 0.635 | +0.000 [-0.026, +0.026] | 0.647 | 0.823 | -0.007 [-0.014, -0.001] | 99 / 99 / 98 |
+| M1b NEW label, arrears dropped | 99/156 | 0.635 | +0.000 [-0.025, +0.021] | 0.647 | 0.831 | +0.001 [-0.007, +0.008] | 99 / 99 / 99 |
+| M2 strict penalty on M0 | 99/156 | 0.635 | +0.000 [+0.000, +0.000] | 0.647 | 0.835 | +0.005 [-0.003, +0.012] | 99 / 98 / 100 |
+| M2 soft penalty (0.2) on M0 | 99/156 | 0.635 | +0.000 [+0.000, +0.000] | 0.647 | 0.835 | +0.005 [-0.003, +0.012] | 99 / 98 / 100 |
+| M2 learned penalty on M0 (NEW_A objective) | 99/156 | 0.635 | +0.000 [+0.000, +0.000] | 0.647 | 0.835 | +0.005 [-0.003, +0.012] | 99 / 98 / 100 |
+| M2 hedge penalty on M0 (ALL loss <= 2 pp) | 99/156 | 0.635 | +0.000 [+0.000, +0.000] | 0.647 | 0.835 | +0.005 [-0.003, +0.012] | 99 / 98 / 100 |
+| M3 learned rank blend M0+M1 | 99/156 | 0.635 | +0.000 [-0.026, +0.026] | 0.647 | 0.827 | -0.003 [-0.014, +0.009] | 99 / 99 / 98 |
+| M4 blend + learned penalty | 99/156 | 0.635 | +0.000 [-0.021, +0.013] | 0.647 | 0.830 | -0.000 [-0.011, +0.012] | 99 / 97 / 99 |
+
+
+
+Same comparison over the three folds (fold 10-18 is right-censored, report only):
+**ALL, all three folds**
+
+|---|---|---|---|---|---|---|---|
+| M0 shipped (ALL label) | 252/415 | 0.607 | ref. | 0.897 | 0.904 | ref. | 252 / 253 / 252 |
+| M2 strict penalty on M0 | 160/415 | 0.386 | -0.222 [-0.318, -0.145] | 0.569 | 0.518 | -0.386 [-0.459, -0.322] | 160 / 161 / 160 |
+| M2 hedge penalty on M0 (ALL loss <= 2 pp) | 247/415 | 0.595 | -0.012 [-0.048, +0.007] | 0.879 | 0.892 | -0.011 [-0.020, -0.004] | 247 / 244 / 246 |
+
+**NEW_A, all three folds**
+
+|---|---|---|---|---|---|---|---|
+| M0 shipped (ALL label) | 85/214 | 0.397 | ref. | 0.302 | 0.728 | ref. | 85 / 85 / 85 |
+| M2 strict penalty on M0 | 160/214 | 0.748 | +0.350 [+0.246, +0.456] | 0.569 | 0.898 | +0.170 [+0.140, +0.203] | 160 / 161 / 160 |
+| M2 hedge penalty on M0 (ALL loss <= 2 pp) | 122/214 | 0.570 | +0.173 [+0.097, +0.242] | 0.434 | 0.789 | +0.061 [+0.049, +0.075] | 122 / 126 / 122 |
+
+**NEW_B, all three folds**
+
+|---|---|---|---|---|---|---|---|
+| M0 shipped (ALL label) | 143/214 | 0.668 | ref. | 0.675 | 0.856 | ref. | 143 / 142 / 144 |
+| M2 strict penalty on M0 | 143/214 | 0.668 | +0.000 [+0.000, +0.000] | 0.675 | 0.856 | +0.000 [-0.008, +0.009] | 143 / 142 / 144 |
+| M2 hedge penalty on M0 (ALL loss <= 2 pp) | 143/214 | 0.668 | +0.000 [+0.000, +0.000] | 0.675 | 0.856 | +0.000 [-0.008, +0.009] | 143 / 142 / 144 |
+
+
+**Frontier: M0 with a fixed arrears penalty** (post-hoc diagnostic, mean over the 3 seed sets; not used to select anything except that the hedge tolerance of 2 pp was set after seeing it).
+| Penalty δ | ALL cons (/289) | ALL recall | NEW_A cons (/156) | NEW_A recall | ALL 3 folds (/415) | NEW_A 3 folds (/214) |
+|---|---|---|---|---|---|---|
+| 0 | 172.0 | 0.595 | 60.0 | 0.385 | 252.3 | 85.0 |
+| 0.02 | 172.3 | 0.596 | 62.3 | 0.400 | 253.3 | 89.0 |
+| 0.05 | 173.7 | 0.601 | 68.0 | 0.436 | 254.0 | 97.0 |
+| 0.1 | 170.7 | 0.591 | 78.3 | 0.502 | 250.0 | 113.7 |
+| 0.15 | 167.7 | 0.580 | 87.3 | 0.560 | 244.7 | 126.3 |
+| 0.2 | 153.3 | 0.531 | 91.3 | 0.585 | 225.0 | 132.3 |
+| 0.25 | 142.2 | 0.492 | 99.7 | 0.639 | 208.9 | 143.4 |
+| 0.3 | 132.5 | 0.459 | 108.0 | 0.692 | 194.9 | 153.3 |
+| 0.4 | 110.3 | 0.382 | 110.3 | 0.707 | 161.0 | 160.3 |
+| 2 | 110.3 | 0.382 | 110.3 | 0.707 | 160.3 | 160.3 |
+
+**Findings.**
+- **The whole effect is where the arrears contracts go.** At the cutoff 141 of the 492 contracts are in arrears and 65 of the 99 slots of the official top 20% are arrears contracts; in the backtest M0 puts 59 / 66 / 56 arrears contracts in its top-20% slots. Under NEW_A those slots count as misses (M0: 60/156 = 0.385 conservative); under ALL they are the best slots (57-61% of arrears contracts are positives).
+- **Training on the NEW label is not a different ranking, it is the penalty learned implicitly.** M1a (arrears as negatives) gets 110/156 on NEW_A like the strict penalty, but its ALL recall collapses to 114/289 (AUC 0.54) and its non-arrears ordering is worse (NEW_A AUC 0.862 vs 0.881 for strict). M1b (arrears dropped) is statistically M0 (+2 captures on NEW_A, CI includes 0): without arrears labels the model still scores arrears contracts high by extrapolation. The learned blend M3 picks M1a with weight 1.0 in every fold, and M4 and the learned penalty pick the strict penalty in every fold: the learners converge to "arrears last".
+- **Under NEW_B nothing changes**: every M2 variant has the same ordering of the non-arrears contracts as M0 (99/156, identical), M1 and M3 are within +-1 capture (AUC slightly lower). There is no model improvement hiding there, only a population change.
+- **Trade-off (conservative folds).** Strict: NEW_A 110/156 (+0.321, CI [+0.215, +0.436]) vs ALL 110/289 (-0.215, CI [-0.303, -0.133]): it gains 50 captures under one answer and loses 62 under the other. Hedge: NEW_A 83/156 (+0.147, CI [+0.071, +0.213]) vs ALL 170/289 (-0.007, CI [-0.044, +0.017], i.e. inside seed noise: 167-170 across seed sets); over three folds ALL -0.012 [-0.048, +0.007]. The frontier is flat up to delta 0.05 and then trades roughly 1 ALL capture for 3 NEW_A captures until delta 0.15.
+- **Break-even.** Strict beats hedge in expectation only if the probability of a NEW_A-style evaluation exceeds about 55% (gain +0.174 vs loss -0.208 in recall terms); below that the hedge dominates, and it is the only candidate that does not lose significantly under ALL.
+- NEW_A positives at the 3 folds: 214 of 415 ALL positives (the 201 in arrears cannot be new).
+
+**Candidate files** (template format, 492 rows, `codigo_cliente, fecha_corte, probabilidad`, validated with `final.validate_submission` and re-read from disk; written to `$OUTPUT_DIR/exp_v015/`, never committed; fitted on all observable folds, seed set A):
+
+| File | Model | Spearman vs official | Top-20% overlap vs official (99 slots) | Arrears contracts in its top 20% |
+|---|---|---|---|---|
+| `predicciones_contrato_v015_nuevos_estricto.csv` | M2 strict (M0 probabilities for non-arrears contracts; arrears contracts scaled below all of them) | 0.177 | 0.343 (34 of 99) | 0 of 99 |
+| `predicciones_contrato_v015_cobertura.csv` | M2 hedge (delta 0.15 chosen on the training folds; rank score scaled to [0, 1], not a calibrated probability) | 0.975 | 0.768 (76 of 99) | 42 of 99 |
+| official `predicciones_contrato.csv` | M0 | 1 | 1 | 65 of 99 |
+
+**Recommendation by Millennium's answer.**
+1. **"All delinquencies" (arrears included):** submit the official file. Any penalty loses (strict -0.215, hedge -0.007 within noise but with no upside).
+2. **"New delinquencies only", evaluated on the full list (NEW_A-like, arrears contracts stay in the 492):** submit `..._nuevos_estricto.csv`: expected conservative recall 0.705 (110/156) vs 0.385 (60/156) for the official file.
+3. **"New delinquencies only", arrears contracts out of the list (NEW_B-like, the E2 population):** keep the official file; every variant ranks the non-arrears contracts the same way (99/156 for all M2 variants).
+4. **No answer before the deadline:** submit `..._cobertura.csv` unless the team believes NEW_A is more likely than about 55%; it keeps ALL within noise of the official model (170 vs 172 of 289) and gains +0.147 under NEW_A. Under NEW_B it is identical to the official ranking.
+
+**Caveats.** 3 test folds, 156-289 positives: the CIs are wide for anything below about 3 pp. Arrears is defined with the E2 rule (lag 7 days); if Millennium defines "new" differently (for example, no late open installment at all, or measured per installment) the numbers move. The strict result depends on 141 arrears contracts at the cutoff vs 109-124 in the folds. The training folds include the right-censored 10-18 fold, as in the shipped pipeline. Penalty values and the hedge tolerance were not tuned on the test folds, but the frontier was inspected before fixing the 2 pp tolerance.
+
+**Code changes.** `experiments/new_delinq.py` (arrears flag, NEW label, evaluation frames), `experiments/run_v015.py` (walk-forward, learned parameters, bootstrap, frontier, candidate files), `tests/test_victor_v015.py` (7 tests: arrears boundary and late completion, flag invariant to every fact after as_of, NEW label only drops arrears positives, arrears that start inside the window do not flip a NEW positive, evaluation variants, penalty and blend primitives, `score_models` invariant to scrambled post-as_of facts). No change to `labels.py`, `final.py` or any shipped behavior.
+Reproduce: `uv run python -m models.victor.experiments.run_v015` (about 2 minutes) and `write_candidates` for the files.
+
+**Decision.** Experiment adopted as a candidate pair only. The official file stays until Millennium answers; the files above are ready under each possible answer. Nothing was promoted to official.
