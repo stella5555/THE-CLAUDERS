@@ -1,6 +1,6 @@
 # Bitácora del proyecto — THE CLAUDERS
 
-Última actualización: 2026-11-30 noche (hora de Lima), v009: cambio de regla
+Última actualización: 2026-12-01 (hora de Lima), v011: experimentos sobre el Entregable 2 (sin cambio adoptado)
 
 Equipo THE CLAUDERS (Hilary Cruz, Víctor Ghiggo, Leonardo Gonzales) · HACK[CIS] UNI 2026 · Track Fintech, reto "Del volante a la cuota" de Millennium.
 
@@ -266,7 +266,7 @@ modelos, ajuste y calibración no pueden crear información que no existe. Palan
 
 ### 4.9 Cambio de regla del 30-nov: Entregable 2 (v009)
 
-_Revisado: 2026-11-30._
+_Revisado: 2026-12-01._
 
 - Semana extra de GPS: descargada solo para las 351 unidades de la plantilla (2026-11-01 a 2026-11-08, 351 unidades x 8 días, sin huecos de descarga;
   8 unidades-día sin señal, tratadas como "sin señal" y no como cero km).
@@ -279,13 +279,26 @@ _Revisado: 2026-11-30._
   granularidad (cuota, con posición en la ventana, días al vencimiento, adelantos y número de cuota). El E1 y su archivo no cambian. Probamos la semana extra de GPS como variante
   explícita y la descartamos porque no mejora el recall más allá del ruido. Límite honesto: el 86 % de los contratos recibe el mismo score en sus dos cuotas.
 
+**v011 (2026-12-01): intentamos mejorar el E2 y no adoptamos nada.** Probamos 20 variantes en cinco familias (features que difieren entre cuotas y formulación en dos etapas,
+entrenamiento orientado al top 20 %, mezcla con el score del E1, GPS previo al vencimiento por cuota y desempate entre cuotas), con la regla de adopción fijada antes de correr
+(recall pooled +0.010 o más, sin empeorar los cortes conservadores ni el AUC) y tres conjuntos de semillas. La mejor variante captura lo mismo que v009 (214 de 288) o menos; con semillas distintas la
+referencia se mueve entre 211 y 214. Causa de fondo: las dos cuotas de un contrato tienen la misma tasa base (13-17 %) y están muy ligadas (P(2.ª atrasada | 1.ª atrasada) = 0.53 a 0.72
+contra 0.05 a 0.09), así que el score de contrato ya contiene lo que la posición podría aportar; y solo 2 filas empatan en el umbral del top 20 %, así que el desempate no mueve nada.
+Hallazgo de observabilidad: en el corte 2026-10-18 las segundas cuotas solo se pueden etiquetar si ya estaban pagas (247 filas, 0 positivas), por eso el titular conservador del E2 usa los cortes 2026-10-04 y 10-11:
+**166 de 229 = 0.725** (AUC 0.861) frente a 161 de 229 = 0.703 del score de contrato replicado. Detalle en `VERSIONS.md` (v011) y `RESULTS.md`.
+
+**Respuesta actualizada a "¿ajustaron su lógica?" (v011).** Sí, y lo probamos con números: ajustamos población, etiqueta y granularidad (cuota, no contrato) en el E2 y dejamos el E1 intacto. Después intentamos
+separar las dos cuotas de cada contrato con cinco familias de ideas; ninguna mejoró el recall por encima del ruido, así que mantenemos el modelo más simple. Reportamos además la cifra conservadora
+(0.725 en los cortes sin censura) porque el último corte de prueba no es observable para la segunda cuota. Límite honesto: cerca del 86 % de los contratos recibe el mismo score en sus dos cuotas, y los datos
+disponibles no permiten separarlas mejor.
+
 ---
 
 ---
 
 ## 5. Versiones
 
-_Revisado: 2026-11-30._
+_Revisado: 2026-12-01._
 
 Una rama por versión (`victor-v00N`, cortada de `victor`, PR a `victor`, merge commit). El detalle de cada una está en [`VERSIONS.md`](VERSIONS.md).
 Las fechas de rama de `VERSIONS.md` y las de merge de esta tabla pueden diferir en un día porque los PR se mezclaron de noche, hora de Lima.
@@ -301,6 +314,7 @@ Las fechas de rama de `VERSIONS.md` y las de merge de esta tabla pueden diferir 
 | v007 | 2026-11-30 | PR de esta bitácora | Fusionada | Esta bitácora maestra; solo documentación |
 | v008 | 2026-11-30 | #9 | Fusionada | Corrección de pesos del jurado y rúbrica previa |
 | v009 | 2026-11-30 | #10 | En revisión | Cambio de regla: Entregable 2 `predicciones_cuota.csv`, semana extra de GPS, `--deliverable` |
+| v011 | 2026-12-01 | PR de esta rama | En revisión | Experimentos X1-X5 sobre el E2 (20 variantes), cifra conservadora y chequeo de observabilidad; sin cambio de modelo ni de CSV |
 
 ---
 
@@ -363,7 +377,7 @@ _Revisado: 2026-11-30._
 
 ## 9. Registro por versión (anexos fechados)
 
-_Revisado: 2026-11-30._
+_Revisado: 2026-12-01._
 
 | Fecha | Versión | Entrada |
 |---|---|---|
@@ -376,3 +390,4 @@ _Revisado: 2026-11-30._
 | 2026-11-30 | v007 | Bitácora maestra (`models/victor/BITACORA.md`); solo documentación; sin cambios en pipeline, configuración ni CSV oficial |
 | 2026-11-30 | v008 | Corrección de pesos del jurado y rúbrica previa; solo documentación |
 | 2026-11-30 | v009 | Cambio de regla: Entregable 2 `predicciones_cuota.csv` (702 filas, recall@20 % 0.743 en backtest por cuota), semana extra de GPS sin mejora distinguible, E1 idéntico byte a byte |
+| 2026-12-01 | v011 | Experimentos X1-X5 sobre el E2: ninguna variante supera el ruido (mejor 214/288 = v009); cifra conservadora 166/229 = 0.725 (cortes 10-04 y 10-11); la segunda cuota del corte 10-18 está censurada (247 filas, 0 positivas); modelo y CSV oficiales sin cambio |

@@ -259,6 +259,36 @@ Base de cada fold:
 | 2026-10-11 | 748 | 111 | 14.8% | 124 |
 | 2026-10-18 | 612 | 59 | 9.6% | 133 |
 
+**Cifras conservadoras y sesgo de observabilidad.** El corte 2026-10-18 está censurado a la derecha: de sus
+247 segundas cuotas observables, 0 son positivas (solo se observan las que ya estaban pagas a tiempo; las abiertas no se
+pueden etiquetar), mientras que la primera cuota sí es observable (59 positivas de 365).
+Por eso el titular conservador usa solo los cortes 2026-10-04, 2026-10-11 (entrenados con cortes anteriores, sin ese sesgo):
+
+| Variante | Capturados / positivos | recall@top20% | AUC |
+|---|---|---|---|
+| (a) score de contrato (E1) replicado a ambas cuotas | 161 / 229 | 0.703 | 0.848 |
+| (b) cuota, solo pagos | 164 / 229 | 0.716 | 0.854 |
+| (c) cuota, pagos + GPS hasta el corte | 166 / 229 | 0.725 | 0.861 |
+| (d) cuota, pagos + GPS + semana extra | 166 / 229 | 0.725 | 0.872 |
+
+**v011: intentos de mejorar el E2 (ninguno adoptado).** Se probaron features que sí difieren entre las dos cuotas, formulación en dos etapas,
+entrenamiento orientado al top 20%, mezcla con el score del E1, GPS previo al vencimiento por cuota y desempate entre cuotas; regla de adopción fijada de antemano:
+recall pooled +0.010 o más, sin empeorar los cortes conservadores ni el AUC.
+
+| Experimento v011 | Capturados pooled (/288) | recall@20% pooled | Δ vs ref. [IC95%] | Capturados conservador | AUC pooled |
+|---|---|---|---|---|---|
+| v009 `e2_pay_gps_lgbm` (referencia) | 214 | 0.743 | ref. | 166 | 0.870 |
+| X1 + features que difieren entre cuotas | 209 | 0.726 | -0.017 [-0.027, +0.013] | 161 | 0.867 |
+| X1 igual, sin selección de features | 213 | 0.740 | -0.003 [-0.014, +0.022] | 165 | 0.875 |
+| X1 dos etapas, P(1.ª) y P(2.ª) dado el estado de la 1.ª | 209 | 0.726 | -0.017 [-0.039, +0.014] | 162 | 0.864 |
+| X2 LambdaRank por corte | 202 | 0.701 | -0.042 [-0.074, +0.012] | 158 | 0.850 |
+| X2 positivos con peso 3 | 214 | 0.743 | +0.000 [-0.017, +0.023] | 166 | 0.873 |
+| X3 promedio de rangos con el score E1 | 210 | 0.730 | -0.013 [-0.027, +0.019] | 162 | 0.864 |
+| X4 + GPS previo al vencimiento por cuota | 212 | 0.736 | -0.007 [-0.024, +0.016] | 165 | 0.876 |
+| X5 desempate: la cuota más cercana primero | 214 | 0.743 | +0.000 [-0.003, +0.004] | 166 | 0.870 |
+
+Promedio de capturados pooled con tres conjuntos de semillas: referencia 213.0; la mejor variante (x1_i2_nosel) 213.3. Ninguna supera el ruido de semillas. El desempate no cambia nada: solo 2 filas empatan en el umbral de cada corte.
+
 Pasos pareados (recall@20% pooled): (b) vs (a) +0.017 (IC95% [-0.012, +0.036], P(Δ>0) = 0.77); (c) vs (b) +0.010 (IC95% [-0.025, +0.036], P(Δ>0) = 0.60);
 (d) vs (c) -0.007 (IC95% [-0.020, +0.031], P(Δ>0) = 0.59).
 

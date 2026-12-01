@@ -402,6 +402,68 @@ def run_final() -> dict:
 
 
 # ------------------------------------------------------------------------------ report
+CONSERVATIVE_FOLDS = ("2026-10-04", "2026-10-11")      # the 2026-10-18 fold is right-censored for the 2nd installment
+V011_MAIN = [("ref_v009", "v009 `e2_pay_gps_lgbm` (referencia)"), ("x1_i2", "X1 + features que difieren entre cuotas"),
+             ("x1_i2_nosel", "X1 igual, sin selección de features"), ("x1_2stage_base", "X1 dos etapas, P(1.ª) y P(2.ª) dado el estado de la 1.ª"),
+             ("x2_rank", "X2 LambdaRank por corte"), ("x2_w3", "X2 positivos con peso 3"),
+             ("x3_blend_e1_50", "X3 promedio de rangos con el score E1"), ("x4_pd", "X4 + GPS previo al vencimiento por cuota"),
+             ("x5_tb_first", "X5 desempate: la cuota más cercana primero")]
+
+
+def _conservative_markdown(out) -> str:
+    """Aggregate-only block: conservative folds and the observability check of the 2026-10-18 fold."""
+    pp = out / "e2_backtest_predictions.parquet"
+    if not pp.exists():
+        return ""
+    p = pd.read_parquet(pp)
+    p["pos"] = p.groupby(["fold", KEY])["installment_no"].rank(method="first")
+    cons = p[p["fold"].dt.date.astype(str).isin(CONSERVATIVE_FOLDS)]
+    tbl = backtest.metrics_table(cons, [BROADCAST, *POOL[1:]], "all")
+    pooled = tbl[tbl["fold"] == "pooled"].set_index("model")
+    lines = ["| Variante | Capturados / positivos | recall@top20% | AUC |", "|---|---|---|---|"]
+    for n in [BROADCAST, *POOL[1:]]:
+        r = pooled.loc[n]
+        lines.append(f"| {LABEL[n]} | {r['captured']:.0f} / {r['positives']:.0f} | {r['recall']:.3f} | {r['auc']:.3f} |")
+    last = p[p["fold"] == p["fold"].max()]
+    second = last[last["pos"] == 2]
+    return f"""
+**Cifras conservadoras y sesgo de observabilidad.** El corte {last['fold'].max().date()} está censurado a la derecha: de sus
+{len(second)} segundas cuotas observables, {int(second['y'].sum())} son positivas (solo se observan las que ya estaban pagas a tiempo; las abiertas no se
+pueden etiquetar), mientras que la primera cuota sí es observable ({int(last[last['pos'] == 1]['y'].sum())} positivas de {int((last['pos'] == 1).sum())}).
+Por eso el titular conservador usa solo los cortes {', '.join(CONSERVATIVE_FOLDS)} (entrenados con cortes anteriores, sin ese sesgo):
+
+{chr(10).join(lines)}
+"""
+
+
+def _v011_markdown(out) -> str:
+    rp = out / "v011_results.csv"
+    if not rp.exists():
+        return ""
+    r = pd.read_csv(rp).set_index("model")
+    lines = ["| Experimento v011 | Capturados pooled (/%d) | recall@20%% pooled | Δ vs ref. [IC95%%] | Capturados conservador | AUC pooled |" % r.loc["ref_v009", "pos_pooled"],
+             "|---|---|---|---|---|---|"]
+    for k, lab in V011_MAIN:
+        x = r.loc[k]
+        d = "ref." if k == "ref_v009" else f"{x['recall_pooled'] - r.loc['ref_v009', 'recall_pooled']:+.3f} [{x['d_all_lo']:+.3f}, {x['d_all_hi']:+.3f}]"
+        lines.append(f"| {lab} | {x['cap_pooled']:.0f} | {x['recall_pooled']:.3f} | {d} | {x['cap_cons']:.0f} | {x['auc_pooled']:.3f} |")
+    seed_cols = ["cap_pooled_A", "cap_pooled_B", "cap_pooled_C"]
+    means = r[seed_cols].mean(axis=1)
+    cand = means.drop(["ref_v009", "e1_broadcast"])
+    seed_txt = (f"Promedio de capturados pooled con tres conjuntos de semillas: referencia {means['ref_v009']:.1f}; la mejor variante "
+                f"({cand.idxmax()}) {cand.max():.1f}. Ninguna supera el ruido de semillas. "
+                f"El desempate no cambia nada: solo 2 filas empatan en el umbral de cada corte.")
+    return f"""
+**v011: intentos de mejorar el E2 (ninguno adoptado).** Se probaron features que sí difieren entre las dos cuotas, formulación en dos etapas,
+entrenamiento orientado al top 20%, mezcla con el score del E1, GPS previo al vencimiento por cuota y desempate entre cuotas; regla de adopción fijada de antemano:
+recall pooled +0.010 o más, sin empeorar los cortes conservadores ni el AUC.
+
+{chr(10).join(lines)}
+
+{seed_txt}
+"""
+
+
 def results_markdown() -> str:
     """Aggregate-only E2 section for RESULTS.md (empty when E2 has not been run)."""
     out = paths.output_dir()
@@ -464,7 +526,7 @@ Recall@20% por corte:
 Base de cada fold:
 
 {chr(10).join(br)}
-
+{_conservative_markdown(out)}{_v011_markdown(out)}
 Pasos pareados (recall@20% pooled): (b) vs (a) {step('e2_pay_lgbm', BROADCAST)}; (c) vs (b) {step('e2_pay_gps_lgbm', 'e2_pay_lgbm')};
 (d) vs (c) {step('e2_pay_gps_x_lgbm', 'e2_pay_gps_lgbm')}.
 

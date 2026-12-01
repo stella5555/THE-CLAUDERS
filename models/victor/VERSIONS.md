@@ -242,3 +242,85 @@ Every number in the log is copied from `RESULTS.md` and this file; aggregates on
 ## v010 (branch `victor-v010`, 2026-11-30)
 
 - Team starter notebook updated for the rule change: loads `parquet_nov/` (GPS 1-8 Nov) and `plantilla_predicciones_cuota.csv`, reproduces the official arrears exclusion (147 excluded, 351 kept = template), example writer for `predicciones_cuota.csv`, outputs renamed to the official file names. Kaggle starter kernel version 4 ran COMPLETE.
+
+## v011 (branch `victor-v011`, 2026-12-01)
+
+**Goal.** Improve the per-installment model (Entregable 2) beyond v009 with leakage-safe experiments, each measured on the same
+folds with the same metric and a paired cluster bootstrap against the v009 model. Time-boxed (deadline 2026-12-02 4:00 p.m. Lima).
+
+**Protocol.**
+- Folds: walk-forward on the E2 folds (train on earlier as-of folds; test 2026-10-04, 10-11, 10-18), 2,138 observable installments,
+  288 positives; recall@20% pooled as micro-average of per-fold top-20% selections, counts shown. The reference reproduces v009 exactly
+  (85/118, 81/111, 48/59; pooled 214/288 = 0.743, AUC 0.870).
+- Conservative figure: folds 2026-10-04 and 10-11 only (229 positives, 1,526 installments). Reason (observability check, see below): fold
+  2026-10-18 is right-censored for the second installment.
+- Decision rule (set before running): adopt only if pooled recall@20% improves by at least +0.010 AND the conservative folds do not get
+  worse AND the AUC does not drop; prefer improvements visible in 2 or more folds. Seed noise: every variant is run with three disjoint seed
+  sets (A = the production seeds, B, C; feature selection seeds change too). CIs: paired percentile cluster bootstrap over contracts, 1000 draws (percentile
+  intervals of small paired differences need not contain the point estimate).
+- Everything learned (feature selection, ranker, two-stage models, tie-break direction) is fitted in the training folds only.
+- Reproduce: `uv run python -m models.victor.experiments.run_v011` (about 10 minutes, writes to `$OUTPUT_DIR`; the new features live in
+  `models/victor/inst_features.py`, leakage tests in `tests/test_victor_inst_features.py`).
+
+**Experiments.**
+
+| Id | What |
+|---|---|
+| X1 | Installment differentiation. `i2_` features (payments only, censored at the as-of date): days to due, age the oldest open installment would have at each due date, sibling installment already paid in advance, lag-conditional lateness (share of installments 7+ days late 1 and 2 steps after a late / not-late one, smoothed), streak at due, same-vs-opposite installment-number parity lateness, habitual payment weekday vs the due weekday, calendar payday proxy (X1b only). Two-stage formulation: P(1st late) from first-installment rows, P(2nd late \| 1st-late flag) from second-installment rows, mixed with P(1st late) |
+| X2 | Rank-aware training: LightGBM LambdaRank with one query per training fold (also truncated at 30%), and positive class weights 2 and 3 |
+| X3 | Blend with the E1 contract model score (rank average, weights 50/50, 75/25, 25/75; also with X1a) |
+| X4 | Pre-due GPS per installment: last 3 observable days before the due date (strictly before due, at most as-of + 7): signal days, no-signal flag, km vs the driver's own 28-day level, worked-day share, drop flag, days not observed before due |
+| X5 | Tie-breaking between the two installments of a contract: earlier first, later first, direction learned in training folds, earlier first only for high-risk contracts |
+
+**Results (captured positives in the top 20% of installments).**
+
+| Variant | 10-04 (/118) | 10-11 (/111) | 10-18 (/59, censored) | Pooled (/288) | Recall@20% | Δ pooled [95% CI] | AUC | Conservative (/229) | Δ cons. [95% CI] | AUC cons. | Pooled captured, seed sets A / B / C |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| v009 reference `e2_pay_gps_lgbm` | 85 | 81 | 48 | 214 | 0.743 | ref. | 0.870 | 166 | ref. | 0.861 | 214 / 214 / 211 |
+| X1a + `i2_` features (top-22 selection) | 82 | 79 | 48 | 209 | 0.726 | -0.017 [-0.027, +0.013] | 0.867 | 161 | -0.022 [-0.031, +0.016] | 0.860 | 209 / 213 / 213 |
+| X1b X1a + calendar payday proxy | 84 | 81 | 48 | 213 | 0.740 | -0.003 [-0.015, +0.020] | 0.869 | 165 | -0.004 [-0.020, +0.018] | 0.862 | 213 / 212.5 / 210 |
+| X1c X1a, no feature selection | 83 | 82 | 48 | 213 | 0.740 | -0.003 [-0.014, +0.022] | 0.875 | 165 | -0.004 [-0.022, +0.019] | 0.866 | 213 / 212 / 215 |
+| X1d two-stage: P(1st late), then P(2nd late) given the 1st-late flag (base features) | 84 | 78 | 47 | 209 | 0.726 | -0.017 [-0.039, +0.014] | 0.864 | 162 | -0.017 [-0.044, +0.017] | 0.861 | 209 / 208 / 210 |
+| X1e two-stage + `i2_` features | 82 | 78 | 49 | 209 | 0.726 | -0.017 [-0.044, +0.011] | 0.861 | 160 | -0.026 [-0.048, +0.012] | 0.857 | 209 / 208 / 207 |
+| X2a LambdaRank (one query per fold) | 82 | 76 | 44 | 202 | 0.701 | -0.042 [-0.074, +0.012] | 0.850 | 158 | -0.035 [-0.070, +0.019] | 0.840 | 202 / 202 / 203 |
+| X2b LambdaRank, truncation level 30% | 82 | 81 | 46 | 209 | 0.726 | -0.017 [-0.044, +0.014] | 0.853 | 163 | -0.013 [-0.042, +0.024] | 0.849 | 209 / 209 / 209 |
+| X2c positives weight 2 | 86 | 80 | 48 | 214 | 0.743 | +0.000 [-0.017, +0.019] | 0.872 | 166 | +0.000 [-0.019, +0.021] | 0.864 | 214 / 214.5 / 210 |
+| X2d positives weight 3 | 86 | 80 | 48 | 214 | 0.743 | +0.000 [-0.017, +0.023] | 0.873 | 166 | +0.000 [-0.018, +0.025] | 0.865 | 214 / 215 / 211 |
+| X3a rank average with the E1 score (50/50) | 84.3 | 78 | 48 | 210.3 | 0.730 | -0.013 [-0.027, +0.019] | 0.864 | 162.3 | -0.016 [-0.031, +0.021] | 0.859 | 210.3 / 213.5 / 214 |
+| X3b rank average (75 E2 / 25 E1) | 84 | 78 | 48 | 210 | 0.729 | -0.014 [-0.019, +0.014] | 0.867 | 162 | -0.017 [-0.022, +0.016] | 0.861 | 210 / 213 / 211 |
+| X3c rank average (25 E2 / 75 E1) | 86 | 78 | 47 | 211 | 0.733 | -0.010 [-0.040, +0.020] | 0.860 | 164 | -0.009 [-0.039, +0.024] | 0.855 | 211 / 211 / 211 |
+| X3d X1a + E1 rank average | 84 | 78 | 47 | 209 | 0.726 | -0.017 [-0.034, +0.016] | 0.862 | 162 | -0.017 [-0.033, +0.018] | 0.858 | 209 / 211.7 / 209 |
+| X4a + pre-due GPS per installment | 84 | 81 | 47 | 212 | 0.736 | -0.007 [-0.024, +0.016] | 0.876 | 165 | -0.004 [-0.024, +0.021] | 0.863 | 212 / 212 / 210 |
+| X4b X4a + X1a | 83 | 80 | 47 | 210 | 0.729 | -0.014 [-0.026, +0.017] | 0.875 | 163 | -0.013 [-0.024, +0.019] | 0.863 | 210 / 214 / 211 |
+| X5a tie-break: earlier installment first | 85 | 81 | 48 | 214 | 0.743 | +0.000 [-0.003, +0.004] | 0.870 | 166 | +0.000 [-0.004, +0.004] | 0.861 | 214 / 214 / 211 |
+| X5b tie-break: later installment first | 85 | 81 | 48 | 214 | 0.743 | +0.000 [-0.004, +0.003] | 0.870 | 166 | +0.000 [-0.004, +0.004] | 0.861 | 214 / 214 / 211 |
+| X5c tie-break direction learned in training folds | 85 | 81 | 48 | 214 | 0.743 | +0.000 [-0.005, +0.003] | 0.870 | 166 | +0.000 [-0.005, +0.002] | 0.861 | 214 / 214 / 211 |
+| X5d earlier first only for high-risk contracts | 85 | 81 | 48 | 214 | 0.743 | +0.000 [-0.003, +0.004] | 0.870 | 166 | +0.000 [-0.002, +0.005] | 0.861 | 214 / 214 / 211 |
+| (a) E1 contract score broadcast (v009 variant a) | 84 | 77 | 45 | 206 | 0.715 | -0.028 [-0.052, +0.019] | 0.857 | 161 | -0.022 [-0.052, +0.024] | 0.848 | 206 / 206 / 206 |
+
+**Findings.**
+- **Nothing passes the rule.** The best pooled capture of any variant is 214 (X2c/X2d, X5), equal to the reference; no variant gains +0.010 (about 3 of 288) pooled
+  or in the conservative folds, and none improves 2 folds. Mean over the three seed sets: reference 213.0 of 288; the best variant (X1c, X2d) 213.3.
+  The reference itself moves between 211 and 214 with the seed set.
+- **X1 (differentiation) fails because the label is almost the same for both installments, not because the features are weak.** Within a contract the first and
+  second installment have the same base rate in the unbiased folds (13% to 17% each) and are strongly dependent: P(2nd late | 1st late) is 0.53 to 0.72 against
+  0.05 to 0.09 otherwise (folds 09-20 to 10-11), so a contract-level score already carries what the position could add. The two-stage model uses that stickiness explicitly and still loses 5 captures (209/288).
+  Without feature selection X1c keeps recall (213) and gains AUC (+0.005, CI [-0.001, +0.012]); that is a better overall ranking, not a better top 20%.
+- **X2 rank-aware: worse or equal.** LambdaRank loses 12 captures (202) with a lower AUC (0.850); class weights 2/3 reproduce the reference (214) with AUC +0.002/+0.003.
+- **X3 blend: worse.** 210 to 211 of 288 (CIs include 0); the E1 contract score alone captures 206.
+- **X4 pre-due GPS: AUC up, recall not.** AUC 0.876 (+0.006, CI [-0.004, +0.019]) but 212 captures (-2). Consistent with v009's finding about GPS: there is overall signal, not at the boundary
+  that decides the top 20%. The no-signal flag is almost constant (silent unit-days are rare).
+- **X5 tie-breaking: no effect.** The diagnosis behind it (86% of contracts get the same score in both installments) is true (only 14.6% of backtest contracts have two distinct scores), but only
+  2 rows are tied at the top-20% threshold in each fold, so any tie-break leaves 214/288 unchanged (CI [-0.005, +0.004]).
+- **Observability check (right censoring).** In fold 2026-10-18 the second installments (due 2026-10-26 to 11-01) can only be labelled when they were already paid on time: of the
+  247 second-installment rows observed, 0 are positive, while the first installment (due 10-19 to 10-25) is fully observable (59 positives out of 365). Fold 10-18 is therefore biased for
+  second installments (it inflates pooled recall and AUC slightly). Restricting every fold to installments with due date + 7 days within the data (all of 10-04 and 10-11, first installments of 10-18) the
+  reference gets recall 0.719 and AUC 0.867. The conservative figure for the reference model is **166/229 = 0.725 (AUC 0.861)**, E1 broadcast 161/229 = 0.703 (AUC 0.848). Folds 10-04 and 10-11 are trained on
+  earlier folds only, so they are not affected by the bias.
+- **Training-sample sensitivity (not backtestable).** The final E2 fit uses fold 10-18 as a training fold, so it includes those 247 survivor-only second-installment rows. Dropping them changes the final scores little
+  (Spearman 0.985, top-20% overlap 96.5%, same mean score by installment position 0.163 vs 0.163; the model does not use the position feature). It cannot be validated by a backtest (fold 10-18 is never a training
+  fold in a walk-forward), so it is NOT applied; it would be the first thing to change if more data arrive.
+
+**Decision: no change adopted; v009's model stays** (`e2_pay_gps_lgbm`, 22 selected features, payments + installment features + GPS before the as-of date, 5 seeds). `run_all` is unchanged for the model, the official
+`predicciones_cuota.csv` is NOT modified (checksum before/after identical) and `predicciones_contrato.csv` stays byte-identical to `submission.csv`.
+`installment.results_markdown` now also reports the conservative folds and the censoring check (aggregates only).
