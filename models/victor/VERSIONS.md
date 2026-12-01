@@ -324,3 +324,96 @@ folds with the same metric and a paired cluster bootstrap against the v009 model
 **Decision: no change adopted; v009's model stays** (`e2_pay_gps_lgbm`, 22 selected features, payments + installment features + GPS before the as-of date, 5 seeds). `run_all` is unchanged for the model, the official
 `predicciones_cuota.csv` is NOT modified (checksum before/after identical) and `predicciones_contrato.csv` stays byte-identical to `submission.csv`.
 `installment.results_markdown` now also reports the conservative folds and the censoring check (aggregates only).
+
+## v012 (branch `victor-v012`, 2026-12-01)
+
+**Goal.** Look for modelling techniques that the project had not tried, taken from public Kaggle notebooks (survival analysis, ordinal /
+auxiliary targets, roll-rate chains, blends), and test them on both models with the v011 protocol. Time-boxed (deadline 2026-12-02 4:00 p.m. Lima).
+
+**Kaggle search (honest summary).** 30 queries with the Kaggle CLI (relevance order, then sorted by votes), 953 unique notebooks, 9 pulled and read. Useful sources:
+a LightGBM "Poisson trick" discrete-time hazard tutorial (16 votes), a time-series survival-analysis series (210), a late-invoice-payment notebook that classifies
+and then regresses days late (25), Tweedie-objective notebooks (13 and 17), a survival-vs-ML churn benchmark (34; logistic regression wins there), a Bayesian survival
+notebook (15), the AMEX transformer (571; discarded, ~500 contracts is too little for a network). There is **no** public notebook for roll rate / delinquency transition
+matrices, conformal ranking, collections uplift or sequence target encoding; the roll-rate chain was implemented from the standard credit-risk concept, not from a notebook.
+The ideas, URLs and the reasoning for our data shape live in the team's research notes (outside this repo).
+
+**Protocol (same as v011).**
+- Walk-forward on the E2 folds (train on earlier as-of folds; test 2026-10-04, 10-11, 10-18). Reference = v009 `e2_pay_gps_lgbm`, reproduced exactly
+  (85/118, 81/111, 48/59; pooled 214/288 = 0.743, AUC 0.870; conservative 166/229 = 0.725, AUC 0.861).
+- Decision basis: conservative folds 2026-10-04 and 10-11 (the 10-18 fold is right-censored for the second installment, see v011).
+- **Decision rule (fixed before running).** Adopt for E2 only if (1) conservative recall@20% improves by at least +0.010 (3 of 229 captures), AND (2) pooled captures do not drop,
+  AND (3) pooled and conservative AUC do not drop, AND (4) the conservative gain of at least +0.010 repeats in 2 of 3 seed sets (each against the reference of the same seed set).
+  For E1: report only, unless the conservative gain is at least +0.02, in which case it would be proposed, not applied.
+- Three disjoint seed sets (A = production seeds, B, C; feature-selection seeds change too). CIs: paired percentile cluster bootstrap over contracts, 1000 draws.
+- Everything learned (selection, hazards, ordinal models, Markov population matrix, blend weights) uses information visible at the training as-of dates only.
+- Reproduce: `uv run python -m models.victor.experiments.run_v012` (about 7 minutes) and `... run_v012_e1` (about 4 minutes), both write to `$OUTPUT_DIR`.
+  Features/learners live in `models/victor/markov_features.py` and `models/victor/experiments/hazard.py`; leakage and correctness tests in `tests/test_victor_v012.py`.
+
+**Experiments (E2).**
+
+| Id | What |
+|---|---|
+| S1 | Discrete-time hazard of "days until paid": person-period rows (installment x day k = 0..6 at risk, target 1 only on the payment day) with the v009 selected features + `k`, weekday of the day, days from the as-of date; score `P(unpaid by day 7) = prod_k (1 - h_k)`. 160 and 400 trees (400 added because 160 under-fits the pooled rows), and 400 trees with the Markov features |
+| S2 | Ordinal / auxiliary targets: 4-bucket softmax (on time, 1-3, 4-6, 7+) scored by `P(7+)` (S2a) or by expected representative lateness (S2b, buckets fixed at 0/2/5/9 days); Tweedie regression on days late capped at 14 (S2c); continuation-ratio chain `P(>=1) P(>=4 | >=1) P(>=7 | >=4)` (S2d) |
+| S3 | Roll-rate Markov chain: 4 lateness states per installment, population transition matrix from every contract's history visible at the as-of date, each contract's own transitions shrunk toward it (3 pseudo-counts), chain rolled forward 1 or 2 installments from the last state. Standalone score (S3a), population-only chain, and `mk_*` features added to the LightGBM with and without in-fold selection (S3b, S3c) |
+| S4 | Rank-average blends with the reference: + S1, + S2a, + S2c, 75/25 with S3a, equal mix of S1/S2a/S3a, and a weight learned by an inner walk-forward inside the training folds (grid 1/0.75/0.5/0.25 for the reference; metric = mean of recall@20% and AUC). The inner validation has only 1 to 3 folds, so weights were not tuned on the test folds |
+
+**Results E2 (captured positives in the top 20% of installments).**
+
+| Variant | 10-04 (/118) | 10-11 (/111) | 10-18 (/59, censored) | Pooled (/288) | Δ pooled [95% CI] | AUC | Conservative (/229) | Δ cons. [95% CI] | AUC cons. | Cons. captured, seed sets A / B / C |
+|---|---|---|---|---|---|---|---|---|---|---|
+| v009 reference `e2_pay_gps_lgbm` | 85 | 81 | 48 | 214 | ref. | 0.870 | 166 | ref. | 0.861 | 166 / 166 / 163 |
+| S1a hazard, 160 trees | 83 | 78 | 47 | 208 | -0.021 [-0.047, +0.008] | 0.857 | 161 | -0.022 [-0.049, +0.015] | 0.852 | 161 / 161 / 161 |
+| S1b hazard, 400 trees | 87 | 80 | 48 | 215 | +0.003 [-0.033, +0.027] | 0.863 | 167 | +0.004 [-0.037, +0.035] | 0.859 | 167 / 165 / 167 |
+| S1c hazard 400 trees + Markov features | 84 | 80 | 48 | 212 | -0.007 [-0.031, +0.024] | 0.863 | 164 | -0.009 [-0.035, +0.030] | 0.859 | 164 / 166 / 160 |
+| S2a softmax buckets, P(7+) | 85 | 80 | 48 | 213 | -0.003 [-0.014, +0.026] | 0.868 | 165 | -0.004 [-0.016, +0.033] | 0.861 | 165 / 166.5 / 163 |
+| S2b softmax buckets, expected days | 81 | 79 | 46 | 206 | -0.028 [-0.049, +0.016] | 0.854 | 160 | -0.026 [-0.051, +0.027] | 0.849 | 160 / 158 / 159 |
+| S2c Tweedie days late | 80 | 76 | 46 | 202 | -0.042 [-0.065, +0.006] | 0.857 | 156 | -0.044 [-0.071, +0.019] | 0.852 | 156 / 155 / 157 |
+| S2d continuation ratios | 83 | 80 | 47 | 210 | -0.014 [-0.038, +0.029] | 0.868 | 163 | -0.013 [-0.035, +0.033] | 0.861 | 163 / 162 / 162 |
+| S3a Markov chain alone | 67.3 | 68.9 | 27 | 163.2 | -0.176 [-0.228, -0.088] | 0.801 | 136.2 | -0.130 [-0.187, -0.049] | 0.817 | deterministic |
+| S3 population-only chain | 59.7 | 59.9 | 22 | 141.6 | -0.252 [-0.320, -0.160] | 0.757 | 119.6 | -0.203 [-0.268, -0.116] | 0.785 | deterministic |
+| S3b + `mk_*` features (top-22 selection) | 83 | 81 | 49 | 213 | -0.003 [-0.020, +0.022] | 0.867 | 164 | -0.009 [-0.026, +0.025] | 0.861 | 164 / 165 / 164 |
+| S3c + `mk_*` features, no selection | 84 | 80 | 49 | 213 | -0.003 [-0.018, +0.024] | 0.874 | 164 | -0.009 [-0.024, +0.023] | 0.867 | 164 / 165 / 163 |
+| S4a rank avg ref. + S1b | 85 | 80 | 49 | 214 | +0.000 [-0.022, +0.025] | 0.867 | 165 | -0.004 [-0.024, +0.028] | 0.863 | 165 / 166 / 163.5 |
+| S4b rank avg ref. + S2a | 85 | 80 | 48 | 213 | -0.003 [-0.011, +0.019] | 0.867 | 165 | -0.004 [-0.011, +0.023] | 0.862 | 165 / 166 / 163 |
+| S4c rank avg 75 ref. / 25 S3a | 81 | 78 | 46 | 205 | -0.031 [-0.053, +0.015] | 0.865 | 159 | -0.031 [-0.046, +0.024] | 0.865 | 159 / 161 / 162 |
+| S4d rank avg ref. + S2c | 84 | 77 | 47 | 208 | -0.021 [-0.046, +0.013] | 0.864 | 161 | -0.022 [-0.048, +0.021] | 0.859 | 161 / 161 / 161 |
+| S4e ref. + mean rank of S1b, S2a, S3a (50/50) | 83 | 79 | 47 | 209 | -0.017 [-0.036, +0.017] | 0.867 | 162 | -0.017 [-0.034, +0.023] | 0.865 | 162 / 162 / 163 |
+| S4f learned blend weight | 85 | 81 | 48 | 214 | +0.000 [+0.000, +0.000] | 0.867 | 166 | +0.000 [+0.000, +0.000] | 0.862 | 166 / 166 / 163 |
+
+**Findings.**
+- **Nothing passes the rule, and nothing comes close.** The best conservative capture is S1b with 167 of 229 (+1 capture, +0.004); the rule needs +3 and it repeats in only
+  1 of 3 seed sets (167 / 165 / 167 against 166 / 166 / 163). Its pooled AUC (0.863) and conservative AUC (0.859) are below the reference, so it would fail criterion (3) anyway.
+  The reference moves between 163 and 166 with the seed set.
+- **S1 hazard: equal at best.** With 160 trees the person-period model under-fits (161/229, -5); with 400 it reaches the reference level (167/229) but not its AUC. A plausible reason (hypothesis, not tested separately): the label
+  is "unpaid at day 7", the hazard reconstructs it from 7 conditional days, and the extra information of the payment day is about lateness inside the first week, which does not move who is above the top-20% threshold.
+- **S2 ordinal / expected lateness: worse or equal.** The softmax P(7+) is the same as the reference (165, AUC 0.861); every score that mixes in severity (expected days, Tweedie) loses 5 to 10 captures: contracts with long, mild delays are not the ones that turn positive.
+- **S3 Markov chain: informative, not additive.** Alone it reaches 136/229 = 0.595 with AUC 0.817 from a handful of numbers (state of the last installment and its shrunk transitions); the population-only chain gets 0.522 (AUC 0.785), so shrinking toward the contract's own transitions adds +0.073 recall and +0.032 AUC.
+  But the LightGBM already encodes the same information (`mk_*` features: 164/229, -2; AUC +0.006 only without in-fold selection, the same pattern as v011 X1c: better overall ranking, not better top 20%).
+- **S4 blends and the learned weight.** Every blend with a fixed weight loses captures or ties (159 to 166). The learned weight picked the reference alone (weight 1.0) in all 9 fold x seed-set combinations: the inner validation scored the reference best (for example 0.772 vs 0.764-0.768 for the blends at fold 10-04, seed set A), so the blend collapses to the reference.
+  (Deviation from the brief: the weight is learned by an inner walk-forward on 1 to 3 training folds, grid of 4 values, not by a richer stacker; with 2 to 4 training folds there is nothing more reliable to fit.)
+
+**Results E1 (report only; conservative folds, 289 positives).** Reference = official `pay_lgbm` (172/289, AUC 0.880, reproduced exactly). Installment-level learners are trained on the window installments (`Refinanciada` and unobservable installments excluded from training) and aggregated to the contract as `1 - prod(1 - p_i)`; the control is the plain installment-level LightGBM with the same aggregation.
+
+| Variant | 10-04 (/142) | 10-11 (/147) | Conservative (/289) | Recall@20% | Δ [95% CI] | AUC cons. | Cons. captured, seed sets A / B / C |
+|---|---|---|---|---|---|---|---|
+| E1 reference `pay_lgbm` | 83 | 89 | 172 | 0.595 | ref. | 0.880 | 172 / 172 / 172 |
+| + `mk_*` Markov features | 84 | 88 | 172 | 0.595 | +0.000 [-0.013, +0.010] | 0.881 | 172 / 172 / 172 |
+| Markov chain alone | 62 | 61 | 123 | 0.426 | -0.170 [-0.230, -0.104] | 0.827 | deterministic |
+| control: installment-level binary LightGBM, aggregated | 83 | 88 | 171 | 0.592 | -0.003 [-0.017, +0.022] | 0.881 | 171 / 172 / 170 |
+| S1 hazard, aggregated | 83 | 88 | 171 | 0.592 | -0.003 [-0.018, +0.015] | 0.880 | 171 / 170 / 169 |
+| S2a softmax P(7+), aggregated | 81 | 88 | 169 | 0.585 | -0.010 [-0.023, +0.022] | 0.882 | 169 / 170 / 169 |
+| S2c Tweedie, aggregated | 85 | 86 | 171 | 0.592 | -0.003 [-0.019, +0.013] | 0.879 | 171 / 169 / 170 |
+| rank avg 75 ref. / 25 Markov | 84 | 89 | 173 | 0.599 | +0.003 [-0.012, +0.031] | 0.883 | 173 / 173 / 173 |
+| rank avg ref. + S1 | 83 | 87.5 | 170.5 | 0.590 | -0.003 [-0.013, +0.011] | 0.883 | 170.5 / 169.5 / 169 |
+| rank avg ref. + S2a | 81 | 88 | 169 | 0.585 | -0.010 [-0.018, +0.014] | 0.884 | 169 / 170 / 168.5 |
+
+E1 stays on the plateau already described in v004: all variants are within 169 to 173 of 289; the best (+1 capture) is nowhere near the +0.02 needed even to propose a change.
+
+**Decision: no change adopted.** Neither E2 (rule above) nor E1 (+0.02) is met. `run_all`, `final.py` and `eval/config.py` are unchanged; the official `predicciones_cuota.csv`
+(checksum before/after identical) and `predicciones_contrato.csv` (byte-identical to `submission.csv`) are NOT modified, and no new submission was generated. `installment.results_markdown`
+now also prints the v012 aggregates (E2 table and the E1 report-only table) when `v012_results.csv` / `v012_e1_results.csv` are present.
+
+**Interpretation.** Four different formulations of the same label (binary, time-to-event, ordinal, Markov chain) converge to 164-167 of 229 on the conservative folds when they are well regularised, and to
+156-160 when they chase severity. That is the signature of an information ceiling in about 1,500 training rows of payment history, not of a modelling gap: the techniques re-express the same lateness
+history. The Markov chain is a useful, explainable stand-alone baseline (0.595 conservative recall for E2 from one state per installment) but adds nothing on top of the LightGBM.

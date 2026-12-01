@@ -117,7 +117,7 @@ Diferencias frente al texto del reto, a tener presentes:
 
 ## 3. Cronología de decisiones
 
-_Revisado: 2026-11-30._
+_Revisado: 2026-12-01._
 
 | Fecha (Lima) | Decisión | Por qué |
 |---|---|---|
@@ -137,6 +137,7 @@ _Revisado: 2026-11-30._
 | 2026-11-30 | Pitch y app incorporan lecciones de México (cobranza en la fuente, contacto por WhatsApp desde el día 1 de mora, GPS para robo y recuperación, no para mora): dos alertas separadas (mora con pagos; pérdida de unidad con GPS) | Informe de comparables; los efectos de contactar o flexibilizar sobre la mora no están medidos y se presentan como hipótesis de piloto |
 | 2026-11-30 06:43 | PDF del pitch de 7 láminas | Límite del reto |
 | 2026-11-30 | Video de 58.8 s en dos versiones (2D y 3D). Voz generada con Sol AI, voz "Ciro"; mascota propia **Tico**, un taxi con faros como ojos | Límite de 1 minuto; identidad visual propia del equipo |
+| 2026-12-01 | v012: técnicas nuevas de Kaggle (supervivencia discreta, ordinal / días esperados, Markov, mezclas) con regla fijada de antemano; **ninguna adoptada**, E1 y E2 oficiales sin cambio | Mejor E2 conservador 167/229 frente a 166 de referencia (+1; la regla pide +3 y que se repita); E1 169 a 173/289 frente a 172; las cuatro formulaciones de la misma etiqueta convergen al mismo techo de información |
 
 ---
 
@@ -315,6 +316,7 @@ Las fechas de rama de `VERSIONS.md` y las de merge de esta tabla pueden diferir 
 | v008 | 2026-11-30 | #9 | Fusionada | Corrección de pesos del jurado y rúbrica previa |
 | v009 | 2026-11-30 | #10 | En revisión | Cambio de regla: Entregable 2 `predicciones_cuota.csv`, semana extra de GPS, `--deliverable` |
 | v011 | 2026-12-01 | PR de esta rama | En revisión | Experimentos X1-X5 sobre el E2 (20 variantes), cifra conservadora y chequeo de observabilidad; sin cambio de modelo ni de CSV |
+| v012 | 2026-12-01 | PR de esta rama | En revisión | Técnicas nuevas de Kaggle (riesgo discreto de tiempo al evento, buckets ordinales, cadena de Markov, mezclas) sobre E2 y E1; ninguna cumple la regla; sin cambio de modelo ni de CSV |
 
 ---
 
@@ -391,3 +393,4 @@ _Revisado: 2026-12-01._
 | 2026-11-30 | v008 | Corrección de pesos del jurado y rúbrica previa; solo documentación |
 | 2026-11-30 | v009 | Cambio de regla: Entregable 2 `predicciones_cuota.csv` (702 filas, recall@20 % 0.743 en backtest por cuota), semana extra de GPS sin mejora distinguible, E1 idéntico byte a byte |
 | 2026-12-01 | v011 | Experimentos X1-X5 sobre el E2: ninguna variante supera el ruido (mejor 214/288 = v009); cifra conservadora 166/229 = 0.725 (cortes 10-04 y 10-11); la segunda cuota del corte 10-18 está censurada (247 filas, 0 positivas); modelo y CSV oficiales sin cambio |
+| 2026-12-01 | v012 | Técnicas nuevas de Kaggle (30 búsquedas, 9 notebooks leídos) probadas con la regla de adopción fijada antes de correr: E2 conservador 166/229 (referencia) frente a 167 como mejor variante (riesgo discreto, +1, sin repetirse en 2 de 3 semillas y con AUC menor); E1 169 a 173 de 289 frente a 172; la cadena de Markov sola llega a 136/229 en E2 pero no suma sobre el LightGBM; modelo y CSV oficiales sin cambio |
