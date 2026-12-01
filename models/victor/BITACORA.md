@@ -1,6 +1,6 @@
 # Bitácora del proyecto — THE CLAUDERS
 
-Última actualización: 2026-12-01 (hora de Lima), v011: experimentos sobre el Entregable 2 (sin cambio adoptado)
+Última actualización: 2026-12-01 (hora de Lima), v013: guía de preguntas del jurado y página de impacto en cobranza (solo documentación e interfaz)
 
 Equipo THE CLAUDERS (Hilary Cruz, Víctor Ghiggo, Leonardo Gonzales) · HACK[CIS] UNI 2026 · Track Fintech, reto "Del volante a la cuota" de Millennium.
 
@@ -317,6 +317,7 @@ Las fechas de rama de `VERSIONS.md` y las de merge de esta tabla pueden diferir 
 | v009 | 2026-11-30 | #10 | En revisión | Cambio de regla: Entregable 2 `predicciones_cuota.csv`, semana extra de GPS, `--deliverable` |
 | v011 | 2026-12-01 | PR de esta rama | En revisión | Experimentos X1-X5 sobre el E2 (20 variantes), cifra conservadora y chequeo de observabilidad; sin cambio de modelo ni de CSV |
 | v012 | 2026-12-01 | PR de esta rama | En revisión | Técnicas nuevas de Kaggle (riesgo discreto de tiempo al evento, buckets ordinales, cadena de Markov, mezclas) sobre E2 y E1; ninguna cumple la regla; sin cambio de modelo ni de CSV |
+| v013 | 2026-12-01 | PR de esta rama | En revisión | Guía de preguntas del jurado y página "Impacto en cobranza" (tasas de captura reales; soles solo con supuestos); sin cambio de modelo ni de CSV |
 
 ---
 
@@ -394,3 +395,4 @@ _Revisado: 2026-12-01._
 | 2026-11-30 | v009 | Cambio de regla: Entregable 2 `predicciones_cuota.csv` (702 filas, recall@20 % 0.743 en backtest por cuota), semana extra de GPS sin mejora distinguible, E1 idéntico byte a byte |
 | 2026-12-01 | v011 | Experimentos X1-X5 sobre el E2: ninguna variante supera el ruido (mejor 214/288 = v009); cifra conservadora 166/229 = 0.725 (cortes 10-04 y 10-11); la segunda cuota del corte 10-18 está censurada (247 filas, 0 positivas); modelo y CSV oficiales sin cambio |
 | 2026-12-01 | v012 | Técnicas nuevas de Kaggle (30 búsquedas, 9 notebooks leídos) probadas con la regla de adopción fijada antes de correr: E2 conservador 166/229 (referencia) frente a 167 como mejor variante (riesgo discreto, +1, sin repetirse en 2 de 3 semillas y con AUC menor); E1 169 a 173 de 289 frente a 172; la cadena de Markov sola llega a 136/229 en E2 pero no suma sobre el LightGBM; modelo y CSV oficiales sin cambio |
+| 2026-12-01 | v013 | Guía de preguntas del jurado (`PREGUNTAS_JURADO.md`: 44 preguntas en 12 grupos, cada una con respuesta corta y prueba con fuente) y página 10 de la app, "Impacto en cobranza": con 498 contratos y 20 % de capacidad, 100 contactos alcanzan 86.0 atrasos con el modelo frente a 58.0 con la regla y 28.9 al azar (tasas de captura reales 0.595 / 0.401 / 0.200); los montos en soles solo aparecen con supuestos del usuario (efecto de contactar no medido, 0 por defecto); modelo y CSV oficiales sin cambio |

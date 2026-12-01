@@ -17,10 +17,10 @@ if str(REPO_ROOT) not in sys.path:          # the pipeline imports `eval` and `m
 import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
-from models.victor.app import agent, charts, findings_data, pages_v005, playbook, scoring  # noqa: E402
+from models.victor.app import agent, charts, findings_data, pages_v005, pages_v013, playbook, scoring  # noqa: E402
 
 PAGES = ["1. Bandeja de cobranza", "2. Ficha del contrato", "3. Agente de cobranza",
-         "4. Cambio de regla", "5. Hallazgos"] + pages_v005.PAGES_V005
+         "4. Cambio de regla", "5. Hallazgos"] + pages_v005.PAGES_V005 + [pages_v013.PAGE_IMPACT]
 TIER_LABEL = {"alto": "ALTO", "medio": "MEDIO", "bajo": "BAJO"}
 REVIEW_NOTE = "Requiere revisión humana: es una recomendación, no una decisión automática ni una sanción."
 
@@ -383,8 +383,10 @@ def main() -> None:
         pages_v005.page_simulador(p, code)
     elif page == PAGES[7]:
         pages_v005.page_riesgo_en_aumento(p, real)
-    else:
+    elif page == PAGES[8]:
         pages_v005.page_piloto_equidad(p)
+    else:
+        pages_v013.page_impacto()
 
 
 if __name__ == "__main__":

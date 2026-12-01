@@ -58,3 +58,22 @@ def rising_bar(df: pd.DataFrame) -> go.Figure:
         textposition="inside"))
     fig.update_xaxes(title="Cambio de probabilidad vs la semana anterior (pp). Rojo: sube de nivel")
     return charts._base(fig, 120 + 26 * len(d))
+
+
+def impact_curve_chart(knots: dict[str, np.ndarray], capacity: float) -> go.Figure:
+    """% of delinquencies reached vs % of contracts contacted from the REAL knots of ``impact.e1_knots``
+    (conservative figure at 20%, pooled points elsewhere), plus random. The vertical line is the user's capacity."""
+    x = knots["capacity"] * 100
+    fig = go.Figure()
+    for key, name, color in (("modelo", "Ranking del modelo", charts.DOWN), ("referencia", "Regla de pagos (baseline)", "#ef8f00")):
+        y = knots[key] * 100
+        fig.add_scatter(x=x, y=y, mode="lines+markers", name=name, line=dict(color=color, width=3),
+                        marker=dict(size=[0 if v == 0 else (13 if abs(c - 20) < 1e-9 else 8) for v, c in zip(y, x)],
+                                    symbol=["circle" if abs(c - 20) > 1e-9 else "diamond" for c in x]),
+                        hovertemplate="%{x:.0f}% de contratos -> %{y:.1f}% de atrasos<extra>" + name + "</extra>")
+    fig.add_scatter(x=[0, 30], y=[0, 30], mode="lines", name="Al azar", line=dict(color=charts.NEUTRAL, dash="dot"))
+    fig.add_vline(x=capacity * 100, line_dash="dash", line_color=charts.UP,
+                  annotation_text=f"tu capacidad: {capacity:.0%}", annotation_position="top left")
+    fig.update_xaxes(title="% de contratos contactados (ordenados por cada criterio)", ticksuffix="%", range=[0, 32])
+    fig.update_yaxes(title="% de atrasos alcanzados", ticksuffix="%", range=[0, 90])
+    return charts._base(fig, 360)
