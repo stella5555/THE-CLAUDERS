@@ -138,5 +138,6 @@ Git cannot hold both `victor` and `victor/v001` (ref conflict), so versions use 
 | v012 | Techniques from public Kaggle notebooks (discrete-time hazard / survival, ordinal buckets and expected lateness, roll-rate Markov chain, rank blends) tested on E2 and, report-only, on E1: none meets the pre-set rule (best E2 conservative 167/229 vs 166, E1 169-173/289 vs 172); official models and CSVs unchanged |
 | v013 | Jury Q&A guide (`PREGUNTAS_JURADO.md`, 44 questions with evidence) and Streamlit page 10 "Impacto en cobranza" (real backtest capture rates, money only from user assumptions); docs/UI only, official models and CSVs unchanged |
 | v014 | BITACORA: version statuses updated and log of independent reviews per version |
+| v015 | Experiment: E1 model for NEW delinquencies only vs ALL (variants ALL / NEW_A / NEW_B, M0-M4): putting arrears contracts last gives NEW_A recall 0.705 vs 0.385 but ALL 0.381 vs 0.595; a hedge penalty keeps ALL within noise (170 vs 172 of 289) and reaches 0.532 on NEW_A; candidate CSVs per Millennium's answer, official CSV unchanged |
 
 Every experiment, adopted or rejected, is logged in `VERSIONS.md`.

@@ -1,6 +1,6 @@
 # Bitácora del proyecto — THE CLAUDERS
 
-Última actualización: 2026-12-01 (hora de Lima), v013: guía de preguntas del jurado y página de impacto en cobranza (solo documentación e interfaz)
+Última actualización: 2026-12-01 (hora de Lima), v015: experimento de modelo E1 para atrasos nuevos solamente (candidatos por respuesta de Millennium; CSV oficial sin cambio)
 
 Equipo THE CLAUDERS (Hilary Cruz, Víctor Ghiggo, Leonardo Gonzales) · HACK[CIS] UNI 2026 · Track Fintech, reto "Del volante a la cuota" de Millennium.
 
@@ -318,6 +318,7 @@ Las fechas de rama de `VERSIONS.md` y las de merge de esta tabla pueden diferir 
 | v011 | 2026-12-01 | #13 | Integrado | Experimentos X1-X5 sobre el E2 (20 variantes), cifra conservadora y chequeo de observabilidad; sin cambio de modelo ni de CSV |
 | v012 | 2026-12-01 | #14 | Integrado | Técnicas nuevas de Kaggle (riesgo discreto de tiempo al evento, buckets ordinales, cadena de Markov, mezclas) sobre E2 y E1; ninguna cumple la regla; sin cambio de modelo ni de CSV |
 | v013 | 2026-12-01 | #15 | Integrado | Guía de preguntas del jurado y página "Impacto en cobranza" (tasas de captura reales; soles solo con supuestos); sin cambio de modelo ni de CSV |
+| v015 | 2026-12-01 | PR a `victor` (sin fusionar) | En revisión | Experimento E1 "atrasos nuevos" (TODOS / NUEVOS_A / NUEVOS_B, M0-M4): dos candidatos fuera del repo según la respuesta de Millennium; CSV oficial sin cambio |
 
 ---
 
@@ -352,6 +353,7 @@ _Revisado: 2026-11-30._
 | Tema | Estado y acción |
 |---|---|
 | Cambio de regla de Millennium | Pendiente de anuncio. Plan: editar la línea de `eval/config.py`, ejecutar `uv run python -m models.victor.run_all`, validar que el CSV tenga 492 filas, publicar una versión `victor-v00N` y volver a liberar en Kaggle |
+| Respuesta de Millennium sobre atrasos nuevos | Pendiente. Si el recall del E1 cuenta solo atrasos nuevos con los contratos en mora dentro de la lista (NUEVOS_A), el archivo oficial rinde 0.385 (60/156) en el backtest conservador frente a 0.705 (110/156) del candidato estricto, que a su vez cae a 0.381 (110/289) si la métrica cuenta todos los atrasos. Candidatos y regla de decisión en `VERSIONS.md` (v015). Decidir antes del 2026-12-02 4:00 p. m. |
 | Métrica del prototipo de Millennium | No se conoce su valor ni su definición exacta; solo se sabe que compara contra un modelo de historial de pagos. La referencia local es la regla de pagos del equipo (0.390 pooled, 0.401 conservador) |
 | Subida del CSV | Confirmar formato (`codigo_cliente`, `fecha_corte`, `probabilidad`) y canal de entrega antes del 2026-12-02 4:00 p. m. |
 | Techo de datos | Solo 9 semanas de pagos y 61 días de GPS; el corte 2026-10-18 tiene censura parcial; las probabilidades están calibradas a la tasa base de entrenamiento (28.9 %), el ranking es lo fiable |
@@ -396,6 +398,7 @@ _Revisado: 2026-12-01._
 | 2026-12-01 | v011 | Experimentos X1-X5 sobre el E2: ninguna variante supera el ruido (mejor 214/288 = v009); cifra conservadora 166/229 = 0.725 (cortes 10-04 y 10-11); la segunda cuota del corte 10-18 está censurada (247 filas, 0 positivas); modelo y CSV oficiales sin cambio |
 | 2026-12-01 | v012 | Técnicas nuevas de Kaggle (30 búsquedas, 9 notebooks leídos) probadas con la regla de adopción fijada antes de correr: E2 conservador 166/229 (referencia) frente a 167 como mejor variante (riesgo discreto, +1, sin repetirse en 2 de 3 semillas y con AUC menor); E1 169 a 173 de 289 frente a 172; la cadena de Markov sola llega a 136/229 en E2 pero no suma sobre el LightGBM; modelo y CSV oficiales sin cambio |
 | 2026-12-01 | v013 | Guía de preguntas del jurado (`PREGUNTAS_JURADO.md`: 44 preguntas en 12 grupos, cada una con respuesta corta y prueba con fuente) y página 10 de la app, "Impacto en cobranza": con 498 contratos y 20 % de capacidad, 100 contactos alcanzan 86.0 atrasos con el modelo frente a 58.0 con la regla y 28.9 al azar (tasas de captura reales 0.595 / 0.401 / 0.200); los montos en soles solo aparecen con supuestos del usuario (efecto de contactar no medido, 0 por defecto); modelo y CSV oficiales sin cambio |
+| 2026-12-01 | v015 | Experimento sobre qué cuenta la métrica del E1: en el backtest conservador los contratos en mora al corte ocupan 59 y 66 de los 100 cupos del 20 % superior y valen 0 bajo "solo atrasos nuevos" (NUEVOS_A). Penalizarlos al final da recall 0.705 (110/156) frente a 0.385 (60/156) bajo NUEVOS_A pero 0.381 frente a 0.595 (110 frente a 172 de 289) bajo TODOS; la penalización de cobertura (0.15) mantiene TODOS dentro del ruido (170/289) y sube NUEVOS_A a 0.532 (83/156); bajo NUEVOS_B nada cambia. Entrenar con la etiqueta nueva no aporta ranking distinto al de la penalización. Dos candidatos de 492 filas validados; CSV oficial sin cambio (md5 `64ffbe4efa0043670307b6a700302412`) |
 
 ## Revisiones independientes por versión (registro, 2026-12-01)
 
