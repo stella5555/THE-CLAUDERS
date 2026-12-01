@@ -238,3 +238,7 @@ Every number in the log is copied from `RESULTS.md` and this file; aggregates on
   (no-arrears) and label, not from separating installments inside a contract. The odometer delta of the first point of 2026-11-01 is skipped
   because the two GPS halves are aggregated separately (a few km at most).
 - Caveat 2: `gps_daily` rebuilds differ in 1-3 of 30,378 unit-days by 1 km (DuckDB tie order in the window function); the E1 CSV is unaffected (verified).
+
+## v010 (branch `victor-v010`, 2026-11-30)
+
+- Team starter notebook updated for the rule change: loads `parquet_nov/` (GPS 1-8 Nov) and `plantilla_predicciones_cuota.csv`, reproduces the official arrears exclusion (147 excluded, 351 kept = template), example writer for `predicciones_cuota.csv`, outputs renamed to the official file names. Kaggle starter kernel version 4 ran COMPLETE.
