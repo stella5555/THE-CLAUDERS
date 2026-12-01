@@ -2,7 +2,16 @@
 
 Resumable: existing files are skipped. Raw responses are stored gzipped under
 data_real/gps_raw/<code>/<from_date>.json.gz (gitignored, confidential).
+
+Defaults reproduce the original Sep-Oct download. Extra week (rule change 2026-11-30)::
+
+    python -m ingest.download_gps --start 2026-11-01 --end 2026-11-09 --span-days 8 \
+        --template plantilla_predicciones_cuota.csv --out data_real/gps_raw_nov
+
+``--template`` / ``--codes-file`` restrict the units (template client codes are mapped to unit
+codes through ``parquet/cuotas.parquet``). ``--end`` is exclusive (Lima midnight).
 """
+import argparse
 import concurrent.futures as cf
 import datetime as dt
 import gzip
@@ -47,11 +56,12 @@ def api_key() -> str:
     return env["MILLENNIUM_API_KEY"]
 
 
-def week_ranges():
-    d = START
-    while d < END:
-        yield d, min(d + dt.timedelta(days=7), END)
-        d += dt.timedelta(days=7)
+def week_ranges(start: dt.date | None = None, end: dt.date | None = None, span: int = 7):
+    start, end = start or START, end or END
+    d = start
+    while d < end:
+        yield d, min(d + dt.timedelta(days=span), end)
+        d += dt.timedelta(days=span)
 
 
 def log(row: list) -> None:
@@ -131,8 +141,9 @@ def merge_days(days: list) -> dict:
     return merged
 
 
-def fetch(session: requests.Session, key: str, code: str, frm: dt.date, to: dt.date) -> str:
-    path = OUT / code / f"{frm.isoformat()}.json.gz"
+def fetch(session: requests.Session, key: str, code: str, frm: dt.date, to: dt.date,
+          out: pathlib.Path | None = None) -> str:
+    path = (out or OUT) / code / f"{frm.isoformat()}.json.gz"
     if path.exists():
         return "skip"
     t0 = time.time()
@@ -161,21 +172,50 @@ def fetch(session: requests.Session, key: str, code: str, frm: dt.date, to: dt.d
     return "ok"
 
 
+def units_from_codes(data_dir: pathlib.Path, template: str | None, codes_file: str | None):
+    """Unit codes for a client-code template CSV (via cuotas.parquet) or a plain text file."""
+    if codes_file:
+        return sorted({l.strip() for l in open(codes_file) if l.strip()})
+    t = pd.read_csv(template, usecols=["codigo_cliente"])
+    cu = pd.read_parquet(data_dir / "parquet" / "cuotas.parquet", columns=["client_code", "unit_code"])
+    m = cu.drop_duplicates().set_index("client_code")["unit_code"]
+    missing = sorted(set(t["codigo_cliente"]) - set(m.index))
+    if missing:
+        sys.exit(f"{len(missing)} template clients have no unit code")
+    return sorted(m.reindex(t["codigo_cliente"].unique()).dropna().unique())
+
+
 def main() -> None:
-    df = pd.read_excel(EXCEL, sheet_name="Cuotas y pagos")
-    codes = sorted(df["Código de unidad (API)"].dropna().unique())
-    limit = int(sys.argv[1]) if len(sys.argv) > 1 else None
-    if limit:
-        codes = codes[:limit]
-    all_jobs = [(c, f, t) for c in codes for f, t in week_ranges()]
-    jobs = [j for j in all_jobs if not (OUT / j[0] / f"{j[1].isoformat()}.json.gz").exists()]
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("limit", nargs="?", type=int, help="only the first N units (smoke test)")
+    ap.add_argument("--start", type=dt.date.fromisoformat, default=START)
+    ap.add_argument("--end", type=dt.date.fromisoformat, default=END, help="exclusive")
+    ap.add_argument("--span-days", type=int, default=7, help="days per output file")
+    ap.add_argument("--data-dir", type=pathlib.Path, default=ROOT / "data_real")
+    ap.add_argument("--template", help="client-code template CSV; restricts units to its contracts")
+    ap.add_argument("--codes-file", help="text file with one unit code per line")
+    ap.add_argument("--out", type=pathlib.Path, default=None, help="output folder (default gps_raw)")
+    args = ap.parse_args()
+    out = args.out or (args.data_dir / "gps_raw")
+    if args.template or args.codes_file:
+        codes = units_from_codes(args.data_dir, args.template, args.codes_file)
+    else:
+        df = pd.read_excel(args.data_dir / EXCEL.name, sheet_name="Cuotas y pagos")
+        codes = sorted(df["Código de unidad (API)"].dropna().unique())
+    if args.limit:
+        codes = codes[:args.limit]
+    global LOG
+    LOG = args.data_dir / ("gps_download_log.csv" if out.name == "gps_raw" else f"{out.name}_download_log.csv")
+    weeks = list(week_ranges(args.start, args.end, args.span_days))
+    all_jobs = [(c, f, t) for c in codes for f, t in weeks]
+    jobs = [j for j in all_jobs if not (out / j[0] / f"{j[1].isoformat()}.json.gz").exists()]
     print(f"units={len(codes)} total={len(all_jobs)} pending={len(jobs)} workers={WORKERS}", flush=True)
     key = api_key()
     session = requests.Session()
     counts = {}
-    bar = tqdm(total=len(all_jobs), initial=len(all_jobs) - len(jobs), unit="week", desc="GPS", smoothing=0.05)
+    bar = tqdm(total=len(all_jobs), initial=len(all_jobs) - len(jobs), unit="file", desc="GPS", smoothing=0.05)
     with cf.ThreadPoolExecutor(WORKERS) as pool:
-        futures = [pool.submit(fetch, session, key, *j) for j in jobs]
+        futures = [pool.submit(fetch, session, key, *j, out) for j in jobs]
         for fut in cf.as_completed(futures):
             res = fut.result()
             counts[res] = counts.get(res, 0) + 1

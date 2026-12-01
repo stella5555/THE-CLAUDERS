@@ -548,4 +548,6 @@ y con la variante pagos+GPS.
 - Reglas de negocio parametrizadas en `eval/config.py`: [x] si (umbral {config.DELAY_DAYS} dias, horizonte {config.HORIZON_DAYS} dias, top
   {config.TOP_FRAC:.0%}, cortes). Cambiar una regla es editar esa linea y volver a ejecutar `{RERUN}`.
 """
+    from . import installment
+    md += installment.results_markdown()
     REPO_RESULTS.write_text(accent(md), encoding="utf-8")

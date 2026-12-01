@@ -41,6 +41,11 @@ def parquet_dir() -> Path:
     return data_dir() / "parquet"
 
 
+def parquet_nov_dir() -> Path:
+    """Extra GPS week (2026-11-01 .. 2026-11-08), same schemas as ``parquet/`` (positions, ...)."""
+    return data_dir() / "parquet_nov"
+
+
 def output_dir() -> Path:
     out = Path(os.environ.get("OUTPUT_DIR") or data_dir() / "outputs").expanduser()
     out.mkdir(parents=True, exist_ok=True)
@@ -49,6 +54,10 @@ def output_dir() -> Path:
 
 def template_path() -> Path:
     return data_dir() / "plantilla_predicciones.csv"
+
+
+def template_cuota_path() -> Path:
+    return data_dir() / "plantilla_predicciones_cuota.csv"
 
 
 def duckdb_temp_dir() -> Path:
