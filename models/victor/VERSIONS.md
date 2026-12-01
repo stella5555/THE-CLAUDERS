@@ -439,3 +439,6 @@ with 0 or empty inputs no S/ figure is shown. Page 9 (pilot card) is the way to 
 
 **Decision.** Adopted (docs/UI only). Official `predicciones_contrato.csv` (md5 `64ffbe4efa0043670307b6a700302412`) and `predicciones_cuota.csv` (md5 `b8cab98c4e59900f4f2e876c89a005df`) unchanged.
 
+## v014 (branch `victor-v014`, 2026-12-01)
+
+- Docs: BITACORA versions table statuses updated (v009, v011, v012, v013 integrated) and a log of the independent fresh-context reviews run before each merge.
