@@ -7,6 +7,7 @@ Victor's pipeline (branch `victor`): GPS + payment history model for the Millenn
 ```bash
 cp .env.example .env          # then set DATA_DIR=<folder with parquet/ and plantilla_predicciones.csv>
 uv run python -m models.victor.run_all            # add --rebuild-gps if the GPS aggregation changed
+uv run python -m models.victor.run_all --deliverable e1   # only predicciones_contrato.csv (data <= 2026-11-01); e2 needs parquet_nov/
 ```
 
 Everything confidential (daily GPS cache, backtest tables, `submission.csv`, `alertas.csv`,
@@ -25,7 +26,8 @@ change one line there and rerun.
 | `features.py` | `build_features(as_of, ...)`: payment features censored at as-of + GPS windows 7/14/28 |
 | `models.py` | rule baseline, LightGBM and logistic models, in-fold feature selection |
 | `backtest.py` | walk-forward folds, metrics with bootstrap CIs, model choice |
-| `final.py` | final fit, `submission.csv`, SHAP alerts |
+| `final.py` | final fit, `submission.csv` (= `predicciones_contrato.csv`), SHAP alerts |
+| `installment.py` | Entregable 2: per-installment labels, arrears exclusion, features, backtest, final `predicciones_cuota.csv` |
 | `explain.py` | SHAP -> Spanish reason codes -> recommended collections action |
 | `findings.py`, `report.py` | hypothesis tests, bonus finding, `findings.md` and `RESULTS.md` |
 
@@ -128,5 +130,6 @@ Git cannot hold both `victor` and `victor/v001` (ref conflict), so versions use 
 | v006 | Polish (UI/docs only): conservative headline figures on the Hallazgos page, rule-change robustness block, page 9 caption fix |
 | v007 | Master project log in Spanish (`BITACORA.md`): challenge, data, dated decisions, results, versions, deliverables and risks (docs only) |
 | v008 | BITACORA fix: jury weights and pre-review rubric confirmed against the official rules page |
+| v009 | Rule change (2026-11-30): Entregable 2 `predicciones_cuota.csv` (per installment, arrears excluded, extra GPS week) + Entregable 1 as `predicciones_contrato.csv` (unchanged); `--deliverable e1|e2|both` |
 
 Every experiment, adopted or rejected, is logged in `VERSIONS.md`.

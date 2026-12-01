@@ -9,7 +9,7 @@ Este archivo se genera con `uv run python -m models.victor.run_all`; solo contie
 |---|---|
 | Autor / rama | Victor / `victor` |
 | Fecha | 2026-11-30 |
-| Commit | `4a1f90c` (commit con el código del pipeline) |
+| Commit | `8a85877` (commit con el código del pipeline) |
 | Notebook / script | `models/victor/` (paquete; comando único: `uv run python -m models.victor.run_all`) |
 | Versión del dataset Kaggle | 2 |
 | Modelo entregado | Pagos, LightGBM |
@@ -218,3 +218,59 @@ y con la variante pagos+GPS.
   (28.9%); pocos datos (9 semanas de pagos, 61 días de GPS) y folds que comparten contratos.
 - Reglas de negocio parametrizadas en `eval/config.py`: [x] sí (umbral 7 días, horizonte 14 días, top
   20%, cortes). Cambiar una regla es editar esa linea y volver a ejecutar `uv run python -m models.victor.run_all`.
+
+## Entregable 2: probabilidad por cuota (cambio de regla del 30-nov)
+
+Regla nueva: positivo = pagada con 7+ días de atraso **o** impaga al 2026-11-30 (corte + 29 días);
+se excluyen los contratos en mora al corte (>= 1 cuota con vencimiento <= corte - 7 días sin completar, incluida
+`Refinanciada`); métrica recall@20% sobre las 702 filas (351 contratos x 2 cuotas); GPS permitido hasta
+el corte + 7 días (2026-11-08), pagos solo hasta 2026-11-01. El Entregable 1 no cambia (`predicciones_contrato.csv`,
+idéntico byte a byte a `submission.csv`, datos <= 1-nov).
+
+Backtest walk-forward con la misma definición relativa a cada corte (folds de prueba 2026-10-04, 2026-10-11, 2026-10-18):
+cuotas con vencimiento en (corte, corte + 14], contratos en mora al corte excluidos, etiqueta observable con datos al 1-nov
+y GPS con la semana extra espejada (corte .. corte + 7). IC95% por bootstrap de contratos (1000 muestras).
+
+| Variante | Capturados / positivos | recall@top20% [IC95%] | Δ vs (a) [IC95%] | AUC |
+|---|---|---|---|---|
+| (a) score de contrato (E1) replicado a ambas cuotas | 206 / 288 | 0.715 [0.646, 0.794] | ref. | 0.857 |
+| ref. cuota, pagos, logística | 208 / 288 | 0.722 [0.653, 0.793] | +0.007 [-0.027, +0.038] | 0.863 |
+| ref. cuota, solo features de contrato | 207 / 288 | 0.719 [0.648, 0.791] | +0.003 [-0.023, +0.039] | 0.856 |
+| (b) cuota, solo pagos | 211 / 288 | 0.733 [0.654, 0.800] | +0.017 [-0.012, +0.036] | 0.861 |
+| (c) cuota, pagos + GPS hasta el corte | 214 / 288 | 0.743 [0.667, 0.802] | +0.028 [-0.019, +0.052] | 0.870 |
+| (d) cuota, pagos + GPS + semana extra | 212 / 288 | 0.736 [0.667, 0.810] | +0.021 [-0.011, +0.053] | 0.882 |
+
+Recall@20% por corte:
+
+| Variante | 2026-10-04 | 2026-10-11 | 2026-10-18 |
+|---|---:|---:|---:|
+| (a) score de contrato (E1) replicado a ambas cuotas | 0.712 | 0.694 | 0.763 |
+| (b) cuota, solo pagos | 0.729 | 0.703 | 0.797 |
+| (c) cuota, pagos + GPS hasta el corte | 0.720 | 0.730 | 0.814 |
+| (d) cuota, pagos + GPS + semana extra | 0.712 | 0.739 | 0.780 |
+
+Base de cada fold:
+
+| Corte | Cuotas observables | Positivas | Tasa base | Contratos en mora excluidos |
+|---|---:|---:|---:|---:|
+| 2026-09-20 | 834 | 125 | 15.0% | 80 |
+| 2026-09-27 | 827 | 125 | 15.1% | 84 |
+| 2026-10-04 | 778 | 118 | 15.2% | 109 |
+| 2026-10-11 | 748 | 111 | 14.8% | 124 |
+| 2026-10-18 | 612 | 59 | 9.6% | 133 |
+
+Pasos pareados (recall@20% pooled): (b) vs (a) +0.017 (IC95% [-0.012, +0.036], P(Δ>0) = 0.77); (c) vs (b) +0.010 (IC95% [-0.025, +0.036], P(Δ>0) = 0.60);
+(d) vs (c) -0.007 (IC95% [-0.020, +0.031], P(Δ>0) = 0.59).
+
+- **Modelo elegido para el Entregable 2**: `e2_pay_gps_lgbm`. best pooled recall@20% is e2_pay_gps_lgbm (0.743); within 1 pp: e2_pay_gps_lgbm, e2_pay_gps_x_lgbm; simplest among them: e2_pay_gps_lgbm.
+- **¿La semana extra de GPS ayuda?** NO ayuda de forma distinguible del ruido. (d) vs (c): -0.007 (IC95% [-0.020, +0.031], P(Δ>0) = 0.59); el AUC
+  cambia +0.013. Las cuatro variantes quedan dentro del ruido entre sí.
+- **¿Ajustamos nuestra lógica?** Sí, en dos cosas y sin tocar el Entregable 1: (1) el E2 se entrena y se evalúa solo con
+  contratos que no están en mora al corte (la población oficial) y con la etiqueta nueva (7+ días de atraso o impaga a corte + 29),
+  a nivel cuota, con features de la cuota (posición en la ventana, días al vencimiento, adelantos, número de cuota); (2) probamos la
+  semana extra de GPS como variante explícita y, como no mejora de forma distinguible, no la usamos en el modelo entregado.
+- Limitación: las dos cuotas de un contrato reciben casi el mismo score (el 14% de los contratos
+  tiene scores distintos); el valor del modelo por cuota viene de la población y la etiqueta, no de separar cuotas dentro del contrato.
+  El historial corto (9 semanas) y los folds que comparten contratos limitan la precisión; ver los IC.
+- Archivo final: `predicciones_cuota.csv` (702 filas, columnas de la plantilla, probabilidad en [0, 1]).
+  La exclusión por mora reproduce exactamente los 351 contratos de la plantilla.

@@ -209,3 +209,32 @@ Every number in the log is copied from `RESULTS.md` and this file; aggregates on
 ## v008 (branch `victor-v008`, 2026-11-30)
 
 - Docs fix: jury weights (50/20/20/5/5) and pre-review rubric (20/25/20/20/15) confirmed against the official hackathon rules page; BITACORA section 1.4 and risks table updated.
+
+## v009 (branch `victor-v009`, 2026-11-30)
+
+- Goal: implement Millennium's announced rule change (Entregable 2: probability per installment) without touching Entregable 1.
+- Rule (official, 2026-11-30): positive = paid with 7+ days late OR still unpaid at 2026-11-30 (cutoff + 29 days); contracts in
+  arrears at the cutoff are excluded (>= 1 installment due <= 2026-10-25 not completed, `Refinanciada` included); recall@20% over the
+  702 template rows (351 contracts x 2 installments); payments end 2026-11-01, GPS may use the extra week through 2026-11-08.
+- Changes:
+  - `eval/config.py`: `UNPAID_BY_DAYS=29`, `ARREARS_LAG_DAYS=7`, `GPS_EXTRA_DAYS=7`, `E2_REFINANCED_AS_UNPAID`.
+  - `ingest/download_gps.py`: CLI (`--start/--end/--span-days/--template/--codes-file/--out/--data-dir`), defaults unchanged;
+    `ingest/build_parquet.py`: `--raw/--out/--date-min/--date-max` (same schemas, skips the cuotas phase).
+    Extra week downloaded only for the 351 template units (daily requests, 351 units x 8 days, all OK, no gaps).
+  - `gps_daily.py`: separate extra-week cache and a combined cache (Sep-Oct + Nov 1-8); Entregable 1 never reads them.
+  - `installment.py` (new): E2 labels, arrears rule, installment features (position in window, days to due, weekday, installment number,
+    advance payments, GPS pre-due window, extra-week GPS), walk-forward backtest, final fit, template validation, RESULTS section.
+  - `run_all --deliverable e1|e2|both` (default both); `final.py` also writes `predicciones_contrato.csv` (same bytes as `submission.csv`).
+  - Tests `tests/test_victor_e2.py` (arrears rule, labels, no payment after as-of, no GPS beyond as-of + 7, pre-due window, template reproduction).
+  - Runner notebook produces and validates both CSVs; the Kaggle dataset gets `parquet_nov/` and the installment template.
+- Verification on real data: the arrears rule applied at 2026-11-01 reproduces exactly the 351 contracts of the template (147 excluded, 0 mismatches);
+  Entregable 1 regenerated from the cached GPS table and from a rebuilt one is byte-identical to the official `submission.csv`.
+- Backtest (3 test folds, 288 positives out of 2,138 observable installments, recall@20% pooled): (a) E1 score broadcast 0.715,
+  (b) installment model payments only 0.733, (c) + GPS before the cutoff 0.743, (d) + extra GPS week 0.736.
+  Paired steps: (b)-(a) +0.017 [-0.012, +0.036], (c)-(b) +0.010 [-0.025, +0.036], (d)-(c) -0.007 [-0.020, +0.031].
+- Decision: model (c) `e2_pay_gps_lgbm` for Entregable 2 (best recall, ties within 1 pp would go to the simpler one). The extra GPS week does NOT help
+  distinguishably from noise (recall -0.007, AUC +0.013); all four variants are statistically equivalent. Entregable 1 unchanged.
+- Caveat: the two installments of a contract get the same score for 86% of contracts; the installment model gains come from the population
+  (no-arrears) and label, not from separating installments inside a contract. The odometer delta of the first point of 2026-11-01 is skipped
+  because the two GPS halves are aggregated separately (a few km at most).
+- Caveat 2: `gps_daily` rebuilds differ in 1-3 of 30,378 unit-days by 1 km (DuckDB tie order in the window function); the E1 CSV is unaffected (verified).

@@ -3,12 +3,13 @@
 * The shipped model comes from ``backtest_summary.json`` (see ``backtest.choose_model``): highest
   pooled recall@20% inside the LightGBM pool (per-contract explanations use SHAP
   ``TreeExplainer``), ties within 1 pp go to the simpler model.
-* ``submission.csv`` matches the organisers' template exactly. A second file with the
+* ``submission.csv`` (also written, byte-identical, as ``predicciones_contrato.csv``) matches the organisers' template exactly. A second file with the
   payments + GPS model is written as ``submission_alt_pay_gps.csv`` for reference.
 """
 from __future__ import annotations
 
 import json
+import shutil
 
 import numpy as np
 import pandas as pd
@@ -68,6 +69,8 @@ def run_final() -> dict:
     sub.to_csv(out / "submission.csv", index=False, float_format="%.6f")
     check = pd.read_csv(out / "submission.csv", dtype={"fecha_corte": str})
     validate_submission(check, template)
+    # Entregable 1 under its official name (rule change 2026-11-30): same bytes as submission.csv.
+    shutil.copyfile(out / "submission.csv", out / "predicciones_contrato.csv")
 
     alt_name = "pay_gps_lgbm"
     alt_pred, *_ = _fit_all(alt_name, tables, X_final)

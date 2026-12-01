@@ -1,6 +1,6 @@
 # Bitácora del proyecto — THE CLAUDERS
 
-Última actualización: 2026-11-30 (hora de Lima)
+Última actualización: 2026-11-30 noche (hora de Lima), v009: cambio de regla
 
 Equipo THE CLAUDERS (Hilary Cruz, Víctor Ghiggo, Leonardo Gonzales) · HACK[CIS] UNI 2026 · Track Fintech, reto "Del volante a la cuota" de Millennium.
 
@@ -40,6 +40,7 @@ comprobar o refutar es que la forma de usar el vehículo cambia antes de que se 
 | Entregable | Condición |
 |---|---|
 | Predicciones (CSV con la plantilla de Millennium: `codigo_cliente`, `fecha_corte`, `probabilidad`) | Obligatorio. 492 filas evaluables |
+| Entregable 2 (anunciado el 2026-11-30): `predicciones_cuota.csv`, una probabilidad por cuota (702 filas: `codigo_cliente`, `n_cuota`, `fecha_esperada`, `probabilidad`). Entregable 1 pasa a llamarse `predicciones_contrato.csv` (mismo contenido) | Obligatorio (cambio de regla) |
 | Motivo y acción de cobranza por contrato en alerta | Recomendado |
 | Explicación en lenguaje de negocio de las señales | Recomendado |
 | Hallazgo que cambiaría la operación del leasing | Bonus |
@@ -71,7 +72,11 @@ Nota de nombres: el texto web del reto habla de `id_contrato`; la plantilla que 
 ### 1.6 Cambio de regla: estado
 
 - 2026-11-27: Millennium anunció que cambiará una regla de la dinámica durante el evento, sin decir cuál ni cuándo.
-- 2026-11-30 (hoy): en las fuentes de esta bitácora no consta que la regla haya sido anunciada. Estado: **pendiente**.
+- 2026-11-30: Millennium anunció el cambio (resumen oficial en `02_reto/cambio_regla_2026-11-30.md` del repo de entregables local).
+  Entregable 1 sin cambios (datos hasta 2026-11-01). Entregable 2: probabilidad por cuota; positivo = pagada con 7+ días de atraso **o** impaga al
+  2026-11-30; se excluyen los contratos en mora al corte (>= 1 cuota con vencimiento <= 2026-10-25 sin completar, incluida `Refinanciada`);
+  recall@20 % sobre 702 filas (351 contratos x 2 cuotas); se permite la semana extra de GPS (hasta 2026-11-08); pagos solo hasta 2026-11-01.
+  Estado: **implementado en v009** (sección 4.9). La presentación debe decir si ajustamos la lógica y por qué (respuesta en 4.9).
 - Respuesta preparada: reglas parametrizadas en `eval/config.py` (`DELAY_DAYS = 7`, `HORIZON_DAYS = 14`, `TOP_FRAC = 0.2` y los interruptores
   `REFINANCED_AS_UNPAID`, `PARTIAL_AS_LATE`, `MIN_HISTORY_INSTALLMENTS`) y prueba de robustez con 16 escenarios (sección 4.7).
 
@@ -259,6 +264,23 @@ Interpretación: el modelo está en una meseta. El top 20 % ya tiene 86 % de pre
 pierden la competencia por los 100 lugares de cada corte frente a contratos más extremos, no son invisibles. Mejores features del mismo historial, otros
 modelos, ajuste y calibración no pueden crear información que no existe. Palanca pendiente (hipótesis, sin probar): más semanas de historia.
 
+### 4.9 Cambio de regla del 30-nov: Entregable 2 (v009)
+
+_Revisado: 2026-11-30._
+
+- Semana extra de GPS: descargada solo para las 351 unidades de la plantilla (2026-11-01 a 2026-11-08, 351 unidades x 8 días, sin huecos de descarga;
+  8 unidades-día sin señal, tratadas como "sin señal" y no como cero km).
+- La exclusión por mora aplicada al 2026-11-01 reproduce exactamente los 351 contratos de la plantilla (147 excluidos, 0 diferencias).
+- Backtest por cuota (3 cortes de prueba, 2 138 cuotas observables, 288 positivas, recall@20 % pooled): (a) score de contrato replicado 0.715;
+  (b) modelo por cuota solo pagos 0.733; (c) + GPS hasta el corte 0.743; (d) + semana extra 0.736. Los pasos pareados tienen IC95 % que incluyen el 0
+  ((b)-(a) +0.017, (c)-(b) +0.010, (d)-(c) -0.007): las cuatro variantes son equivalentes dentro del ruido. Detalle en `RESULTS.md`.
+- Modelo entregado para el E2: (c) `e2_pay_gps_lgbm` (mejor recall; la regla de empate de 1 pp no aplica). La semana extra **no ayuda** de forma distinguible.
+- **¿Ajustamos nuestra lógica? Sí, en el E2 y no en el E1.** Cambiamos la población (solo contratos sin mora al corte), la etiqueta (7+ días o impaga a corte + 29 días) y la
+  granularidad (cuota, con posición en la ventana, días al vencimiento, adelantos y número de cuota). El E1 y su archivo no cambian. Probamos la semana extra de GPS como variante
+  explícita y la descartamos porque no mejora el recall más allá del ruido. Límite honesto: el 86 % de los contratos recibe el mismo score en sus dos cuotas.
+
+---
+
 ---
 
 ## 5. Versiones
@@ -276,7 +298,9 @@ Las fechas de rama de `VERSIONS.md` y las de merge de esta tabla pueden diferir 
 | v004 | 2026-11-30 06:40 | #4 | Fusionada | Experimentos E1-E6: sin cambio adoptado |
 | v003 | 2026-11-30 06:38 | #5 | Fusionada | Robustez ante cambio de regla (estrés, 16 escenarios, interruptores de config) |
 | v006 | 2026-11-30 06:46 | #6 y #7 (pin del runner, 07:10) | Fusionada | Pulido: titular conservador en Hallazgos, bloque de robustez, ajuste de la página 9 |
-| v007 | 2026-11-30 | PR de esta bitácora | En curso al escribir esto | Esta bitácora maestra; solo documentación |
+| v007 | 2026-11-30 | PR de esta bitácora | Fusionada | Esta bitácora maestra; solo documentación |
+| v008 | 2026-11-30 | #9 | Fusionada | Corrección de pesos del jurado y rúbrica previa |
+| v009 | 2026-11-30 | #10 | En revisión | Cambio de regla: Entregable 2 `predicciones_cuota.csv`, semana extra de GPS, `--deliverable` |
 
 ---
 
@@ -287,6 +311,8 @@ _Revisado: 2026-11-30._
 | Entregable | Estado | Fecha | Notas |
 |---|---|---|---|
 | CSV de predicciones (492 filas más encabezado) | Generado | 2026-11-29 22:05 | **Ruta local confidencial, no va a GitHub.** Mismo contenido (hash idéntico) en la corrida local y en las corridas de Kaggle v002 y v006. Probabilidad media 0.323; niveles de alerta: 99 alto, 147 medio, 246 bajo. Modelo `pay_lgbm`; variante alterna pagos + GPS con correlación 0.996 y 98 % de coincidencia en el top 20 %. Falta la subida final a Millennium antes del 2026-12-02 4:00 p. m. |
+| `predicciones_contrato.csv` (Entregable 1) | Generado | 2026-11-30 (v009) | Byte a byte idéntico a `submission.csv` (hash `5454309...`), regenerado con datos <= 2026-11-01 también desde un caché de GPS reconstruido. |
+| `predicciones_cuota.csv` (Entregable 2) | Generado | 2026-11-30 (v009) | 702 filas con las columnas de la plantilla, probabilidad en [0, 1], sin NaN; modelo `e2_pay_gps_lgbm`; probabilidad media 0.163. Falta la subida final a Millennium antes del 2026-12-02 4:00 p. m. |
 | Alertas con motivo y acción | Generadas | 2026-11-29 (corrida local) | Tres motivos por contrato (SHAP traducido); archivos locales confidenciales |
 | PDF del pitch (7 láminas, 960 x 540) | Listo | 2026-11-30 06:43 | Hay una versión anterior (v1, 06:41). Fuente HTML en el repo de entregables local |
 | Video 2D (58.8 s) | Listo | 2026-11-30 07:33 | Voz Sol AI "Ciro", mascota Tico; hay versión anterior (v1, 07:17) |
@@ -348,3 +374,5 @@ _Revisado: 2026-11-30._
 | 2026-11-30 | v005 | "Aportes extra" de los comparables mexicanos en la app; todo es propuesta a validar en piloto |
 | 2026-11-30 | v006 | Pulido: titular conservador, bloque de robustez, runner fijado a `00a723f` |
 | 2026-11-30 | v007 | Bitácora maestra (`models/victor/BITACORA.md`); solo documentación; sin cambios en pipeline, configuración ni CSV oficial |
+| 2026-11-30 | v008 | Corrección de pesos del jurado y rúbrica previa; solo documentación |
+| 2026-11-30 | v009 | Cambio de regla: Entregable 2 `predicciones_cuota.csv` (702 filas, recall@20 % 0.743 en backtest por cuota), semana extra de GPS sin mejora distinguible, E1 idéntico byte a byte |

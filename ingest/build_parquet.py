@@ -26,12 +26,17 @@ Usage:
   uv run ingest/build_parquet.py --phase combine        # re-run only the combine pass
   uv run ingest/build_parquet.py --phase cuotas         # only the Excel tables
   uv run ingest/build_parquet.py --phase verify         # print the verification report
+
+Extra GPS week (rule change 2026-11-30), same schemas, separate folder (``cuotas`` is skipped):
+  uv run ingest/build_parquet.py --raw data_real/gps_raw_nov --out data_real/parquet_nov \
+      --date-min 2026-11-01 --date-max 2026-11-08
 """
 
 from __future__ import annotations
 
 import argparse
 import datetime as dt
+import os
 import gc
 import gzip
 import json
@@ -63,6 +68,30 @@ LIMA_OFFSET = np.timedelta64(5, "h")
 DATE_MIN = dt.date(2026, 9, 1)
 DATE_MAX = dt.date(2026, 10, 31)  # API window ends 2026-10-31 23:59 Lima
 ALL_DAYS = pd.date_range(DATE_MIN, DATE_MAX, freq="D")
+
+
+def configure(raw: Path | None = None, out: Path | None = None, date_min=None, date_max=None) -> None:
+    """Override input/output folders and the day grid. Also exported through environment
+    variables so that spawned worker processes (which re-import this module) agree."""
+    global RAW, OUT, WORK, DATE_MIN, DATE_MAX, ALL_DAYS
+    if raw is not None:
+        RAW = Path(raw).resolve()
+        os.environ["BUILD_RAW"] = str(RAW)
+    if out is not None:
+        OUT = Path(out).resolve()
+        WORK = OUT / "_work"
+        os.environ["BUILD_OUT"] = str(OUT)
+    if date_min is not None:
+        DATE_MIN = dt.date.fromisoformat(str(date_min))
+        os.environ["BUILD_DATE_MIN"] = DATE_MIN.isoformat()
+    if date_max is not None:
+        DATE_MAX = dt.date.fromisoformat(str(date_max))
+        os.environ["BUILD_DATE_MAX"] = DATE_MAX.isoformat()
+    ALL_DAYS = pd.date_range(DATE_MIN, DATE_MAX, freq="D")
+
+
+configure(os.environ.get("BUILD_RAW"), os.environ.get("BUILD_OUT"),
+          os.environ.get("BUILD_DATE_MIN"), os.environ.get("BUILD_DATE_MAX"))
 
 # (unit_code, week_start) -> Lima dates whose events were truncated by the download
 # (event pagination failed). The per-day merge in download_gps.py drops the "truncated"
@@ -1202,22 +1231,30 @@ def phase_verify() -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--phase", choices=["all", "units", "combine", "cuotas", "verify"], default="all")
+    ap.add_argument("--phase", choices=["all", "gps", "units", "combine", "cuotas", "verify"], default="all")
     ap.add_argument("--workers", type=int, default=12)
     ap.add_argument("--units", help="comma-separated unit codes (smoke test)")
     ap.add_argument("--force", action="store_true", help="re-process units that already have parts")
     ap.add_argument("--shard-mb", type=int, default=256, help="target size of each positions shard")
     ap.add_argument("--keep-work", action="store_true", help="keep parquet/_work after combining")
+    ap.add_argument("--raw", type=Path, help="raw JSON folder (default data_real/gps_raw)")
+    ap.add_argument("--out", type=Path, help="output folder (default data_real/parquet)")
+    ap.add_argument("--date-min", help="first day of the coverage grid (default 2026-09-01)")
+    ap.add_argument("--date-max", help="last day of the coverage grid (default 2026-10-31)")
     args = ap.parse_args()
+    custom = args.raw is not None or args.out is not None
+    configure(args.raw, args.out, args.date_min, args.date_max)
     OUT.mkdir(parents=True, exist_ok=True)
     units = args.units.split(",") if args.units else None
-    if args.phase in ("all", "units"):
+    if args.phase == "all" and custom:
+        args.phase = "gps"        # the cuotas tables are built once, from the Excel, in data_real/parquet
+    if args.phase in ("all", "gps", "units"):
         phase_units(args.workers, units, args.force)
-    if args.phase in ("all", "combine"):
+    if args.phase in ("all", "gps", "combine"):
         phase_combine(args.workers, args.shard_mb, args.keep_work)
     if args.phase in ("all", "cuotas"):
         phase_cuotas()
-    if args.phase in ("all", "verify"):
+    if args.phase in ("all", "gps", "verify"):
         phase_verify()
 
 

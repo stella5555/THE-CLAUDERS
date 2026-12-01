@@ -36,6 +36,8 @@ MAX_KM_PER_DAY = 1000.0   # odometer jumps above this fall back to the segment d
 NIGHT_START_H, NIGHT_END_H = 22, 5
 
 OUT_NAME = "gps_daily.parquet"
+NOV_NAME = "gps_daily_nov.parquet"
+COMBINED_NAME = "gps_daily_combined.parquet"
 
 POSITION_SQL = """
 WITH p AS (
@@ -112,12 +114,44 @@ def _connect() -> duckdb.DuckDBPyConnection:
 
 
 def build_gps_daily(force: bool = False) -> pd.DataFrame:
-    """Build (or load the cached) daily GPS table and write it to the outputs folder."""
+    """Build (or load the cached) daily GPS table (Sep-Oct, used by Entregable 1)."""
     out_path = paths.output_dir() / OUT_NAME
     if out_path.exists() and not force:
         return pd.read_parquet(out_path)
+    daily = _aggregate(paths.parquet_dir())
+    daily.to_parquet(out_path, index=False)
+    print(f"[gps_daily] wrote {len(daily)} rows -> {out_path}")
+    return daily
 
-    pq = paths.parquet_dir()
+
+def build_gps_daily_nov(force: bool = False) -> pd.DataFrame:
+    """Daily table for the extra GPS week (``parquet_nov/``: 2026-11-01 .. 2026-11-08)."""
+    out_path = paths.output_dir() / NOV_NAME
+    if out_path.exists() and not force:
+        return pd.read_parquet(out_path)
+    daily = _aggregate(paths.parquet_nov_dir())
+    daily.to_parquet(out_path, index=False)
+    print(f"[gps_daily] wrote {len(daily)} rows -> {out_path}")
+    return daily
+
+
+def build_gps_daily_combined(force: bool = False) -> pd.DataFrame:
+    """Sep-Oct plus the extra week in one table (Entregable 2). Entregable 1 never reads it.
+
+    The two halves are aggregated separately, so the first point of 2026-11-01 has no previous
+    point and its odometer delta is skipped (a few km at most on that day).
+    """
+    out_path = paths.output_dir() / COMBINED_NAME
+    if out_path.exists() and not force:
+        return pd.read_parquet(out_path)
+    both = pd.concat([build_gps_daily(force=False), build_gps_daily_nov(force=force)], ignore_index=True)
+    both = both.sort_values(["unit_code", "date"]).reset_index(drop=True)
+    both.to_parquet(out_path, index=False)
+    print(f"[gps_daily] wrote {len(both)} rows -> {out_path}")
+    return both
+
+
+def _aggregate(pq) -> pd.DataFrame:
     con = _connect()
     shards = sorted((pq / "positions").glob("positions-*.parquet"))
     if not shards:
@@ -166,21 +200,21 @@ def build_gps_daily(force: bool = False) -> pd.DataFrame:
         daily.loc[daily["has_signal"], col] = daily.loc[daily["has_signal"], col].fillna(0)
     daily["night_share"] = daily["night_hours"] / daily["drive_hours"].where(daily["drive_hours"] > 0)
     daily["harsh_total"] = daily[["harsh_accel", "harsh_brake", "harsh_turn"]].sum(axis=1, min_count=1)
-    daily = daily.sort_values(["unit_code", "date"]).reset_index(drop=True)
-    daily.to_parquet(out_path, index=False)
-    print(f"[gps_daily] wrote {len(daily)} rows -> {out_path}")
-    return daily
+    return daily.sort_values(["unit_code", "date"]).reset_index(drop=True)
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--force", action="store_true", help="rebuild even if cached")
+    ap.add_argument("--nov", action="store_true", help="also build the extra-week and combined caches")
     ap.add_argument("--data-dir", help="overrides DATA_DIR")
     args = ap.parse_args()
     if args.data_dir:
         import os
         os.environ["DATA_DIR"] = args.data_dir
     build_gps_daily(force=args.force)
+    if args.nov:
+        build_gps_daily_combined(force=args.force)
 
 
 if __name__ == "__main__":
