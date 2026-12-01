@@ -300,7 +300,7 @@ Las fechas de rama de `VERSIONS.md` y las de merge de esta tabla pueden diferir 
 | v006 | 2026-11-30 06:46 | #6 y #7 (pin del runner, 07:10) | Fusionada | Pulido: titular conservador en Hallazgos, bloque de robustez, ajuste de la página 9 |
 | v007 | 2026-11-30 | PR de esta bitácora | Fusionada | Esta bitácora maestra; solo documentación |
 | v008 | 2026-11-30 | #9 | Fusionada | Corrección de pesos del jurado y rúbrica previa |
-| v009 | 2026-11-30 | PR de esta entrada | En revisión | Cambio de regla: Entregable 2 `predicciones_cuota.csv`, semana extra de GPS, `--deliverable` |
+| v009 | 2026-11-30 | #10 | En revisión | Cambio de regla: Entregable 2 `predicciones_cuota.csv`, semana extra de GPS, `--deliverable` |
 
 ---
 
