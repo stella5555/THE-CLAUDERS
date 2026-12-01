@@ -137,5 +137,6 @@ Git cannot hold both `victor` and `victor/v001` (ref conflict), so versions use 
 | v011 | Entregable 2 experiments X1-X5 (installment differentiation, rank-aware training, E1 blend, pre-due GPS, tie-breaks): none beats v009 beyond noise, official model and CSVs unchanged; conservative E2 recall 166/229 = 0.725; right-censoring of the 2026-10-18 second installments documented |
 | v012 | Techniques from public Kaggle notebooks (discrete-time hazard / survival, ordinal buckets and expected lateness, roll-rate Markov chain, rank blends) tested on E2 and, report-only, on E1: none meets the pre-set rule (best E2 conservative 167/229 vs 166, E1 169-173/289 vs 172); official models and CSVs unchanged |
 | v013 | Jury Q&A guide (`PREGUNTAS_JURADO.md`, 44 questions with evidence) and Streamlit page 10 "Impacto en cobranza" (real backtest capture rates, money only from user assumptions); docs/UI only, official models and CSVs unchanged |
+| v014 | BITACORA: version statuses updated and log of independent reviews per version |
 
 Every experiment, adopted or rejected, is logged in `VERSIONS.md`.
