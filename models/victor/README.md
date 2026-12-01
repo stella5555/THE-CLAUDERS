@@ -132,5 +132,6 @@ Git cannot hold both `victor` and `victor/v001` (ref conflict), so versions use 
 | v008 | BITACORA fix: jury weights and pre-review rubric confirmed against the official rules page |
 | v009 | Rule change (2026-11-30): Entregable 2 `predicciones_cuota.csv` (per installment, arrears excluded, extra GPS week) + Entregable 1 as `predicciones_contrato.csv` (unchanged); `--deliverable e1|e2|both` |
 | v010 | Team starter notebook updated for the rule change (Nov GPS week, per-installment template, exclusion check) |
+| v011 | Entregable 2 experiments X1-X5 (installment differentiation, rank-aware training, E1 blend, pre-due GPS, tie-breaks): none beats v009 beyond noise, official model and CSVs unchanged; conservative E2 recall 166/229 = 0.725; right-censoring of the 2026-10-18 second installments documented |
 
 Every experiment, adopted or rejected, is logged in `VERSIONS.md`.
