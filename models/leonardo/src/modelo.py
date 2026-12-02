@@ -11,8 +11,7 @@ from data import cargar, panel, features_pagos
 from experiment import modelos, evaluar, resumen
 from gps_features import GPSFeatures
 
-RAIZ = Path(__file__).resolve().parent.parent
-DATA = RAIZ / "data"
+from rutas import RAIZ, DATA
 PLANTILLA = DATA / "millennium" / "plantilla_predicciones.csv"
 MODELO = "Ensamble RF+LogReg"
 

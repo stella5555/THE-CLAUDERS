@@ -2,7 +2,7 @@
 from pathlib import Path
 import joblib
 
-DATA = Path(__file__).resolve().parent.parent / "data"
+from rutas import DATA
 CACHE = DATA / "cache_simple"
 
 

@@ -18,8 +18,7 @@ from config import Rules
 from data import cargar, features_pagos
 from features_v2 import features_extra
 
-RAIZ = Path(__file__).resolve().parent.parent
-DATA = RAIZ / "data"
+from rutas import RAIZ, DATA
 PLANTILLA_CUOTA = DATA / "millennium" / "plantilla_predicciones_cuota.csv"
 FECHA_DATOS = pd.Timestamp("2026-11-01")
 CORTE_E2 = pd.Timestamp("2026-11-01")
