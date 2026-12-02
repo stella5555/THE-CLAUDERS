@@ -11,7 +11,7 @@ import pandas as pd
 import streamlit as st
 import altair as alt
 
-DATA = Path(__file__).resolve().parent.parent / "data"
+from rutas import DATA, PRUEBA
 CORTE = pd.Timestamp("2026-11-01")
 ROJO, AMBAR, VERDE, AZUL, GRIS = "#C62828", "#E0A800", "#2E7D32", "#1F3A5F", "#9AA5B1"
 DIAS = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"]
@@ -45,7 +45,7 @@ st.markdown("""<style>
 
 # ---------------- acceso ----------------
 CLAVE = Path.home() / ".millennium" / "app_clave.sha256"
-if os.environ.get("MILLENNIUM_SIN_CLAVE") == "1":   # solo para pruebas locales (nunca en el túnel)
+if os.environ.get("MILLENNIUM_SIN_CLAVE") == "1" or PRUEBA:   # pruebas locales o versión pública con datos ficticios
     st.session_state.ok = True
 if not st.session_state.get("ok"):
     if not CLAVE.exists():
@@ -165,6 +165,9 @@ def lista(tabla, cols_extra, clave, archivo):
 
 # ---------------- cabecera: los dos casos ----------------
 st.title("🚗 Del volante a la cuota")
+if PRUEBA:
+    st.warning("**Versión pública con datos de prueba.** Los clientes, pagos y kilómetros son 100 % ficticios: "
+               "sirven para probar la app sin exponer datos de Millennium. Los resultados oficiales del equipo están en el repositorio.")
 st.caption("Cobranza preventiva · Millennium · THE CLAUDERS · HACK[CIS] UNI 2026")
 c1, c2 = st.columns([3, 2])
 caso = c1.segmented_control("Caso", [E1, E2], default=E1, label_visibility="collapsed") or E1
@@ -236,7 +239,7 @@ p["apuros"] = cli_col.map(APUROS).values
 p["senales"] = p.apuros.fillna("")
 n_apuros = p.loc[p.apuros.notna()].index.size if caso == E1 else p[p.apuros.notna()].cli.nunique()
 # modo demo (video/capturas públicas): muestra alias C-### en lugar de los códigos reales
-DEMO = os.environ.get("MILLENNIUM_DEMO") == "1"
+DEMO = os.environ.get("MILLENNIUM_DEMO") == "1" or PRUEBA
 _alias = {c: f"C-{i + 1:03d}" for i, c in enumerate(sorted(M.d.cli.unique()))}
 def al(c):
     return _alias.get(c, c) if DEMO else c
@@ -333,7 +336,8 @@ with t4:
     motor = "grok" if grok_disponible() else ("ollama" if ollama_disponible() else None)
     st.markdown("Pregúntale lo que necesites sobre " + ("los clientes" if caso == E1 else "las cuotas") + ", en tus palabras.")
     if motor is None:
-        st.warning("El asistente no está encendido en este momento.")
+        st.warning("En la versión pública el asistente está apagado: corre en la laptop del equipo con IA local, sin enviar datos a terceros." if PRUEBA
+                   else "El asistente no está encendido en este momento.")
     else:
         clave_chat = f"chat_{caso}"
         st.session_state.setdefault(clave_chat, [])
@@ -374,16 +378,19 @@ with t4:
 
 # ---------------- 5. descargas ----------------
 with t5:
-    st.markdown("Los archivos oficiales que entregamos a Millennium. La columna **probabilidad** es un número entre 0 y 1 "
-                "(por ejemplo, 0.08 = 8% de probabilidad de atraso), tal como pide la plantilla.")
-    a, b = st.columns(2)
-    f1, f2 = DATA / "predicciones_contrato.csv", DATA / "predicciones_cuota.csv"
-    with a.container(border=True):
-        st.markdown("**Entregable 1 · por cliente**  \n492 clientes · regla original · solo pagos")
-        if f1.exists():
-            st.download_button("⬇️ predicciones_contrato.csv", f1.read_bytes(), "predicciones_contrato.csv", "text/csv")
-    with b.container(border=True):
-        st.markdown("**Entregable 2 · por cuota**  \n702 cuotas · regla nueva · pagos + GPS")
-        if f2.exists():
-            st.download_button("⬇️ predicciones_cuota.csv", f2.read_bytes(), "predicciones_cuota.csv", "text/csv")
-    st.caption("Archivos confidenciales: solo para la entrega, no subirlos al repositorio.")
+  if PRUEBA:
+    st.info("Los archivos de entrega se generan con los datos reales de Millennium, así que solo están en la versión privada del equipo.")
+  else:
+      st.markdown("Los archivos oficiales que entregamos a Millennium. La columna **probabilidad** es un número entre 0 y 1 "
+                  "(por ejemplo, 0.08 = 8% de probabilidad de atraso), tal como pide la plantilla.")
+      a, b = st.columns(2)
+      f1, f2 = DATA / "predicciones_contrato.csv", DATA / "predicciones_cuota.csv"
+      with a.container(border=True):
+          st.markdown("**Entregable 1 · por cliente**  \n492 clientes · regla original · solo pagos")
+          if f1.exists():
+              st.download_button("⬇️ predicciones_contrato.csv", f1.read_bytes(), "predicciones_contrato.csv", "text/csv")
+      with b.container(border=True):
+          st.markdown("**Entregable 2 · por cuota**  \n702 cuotas · regla nueva · pagos + GPS")
+          if f2.exists():
+              st.download_button("⬇️ predicciones_cuota.csv", f2.read_bytes(), "predicciones_cuota.csv", "text/csv")
+      st.caption("Archivos confidenciales: solo para la entrega, no subirlos al repositorio.")

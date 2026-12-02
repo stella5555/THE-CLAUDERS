@@ -9,7 +9,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-GPS = Path(__file__).resolve().parent.parent / "data" / "gps"
+from rutas import DATA as _DATA
+GPS = _DATA / "gps"
 UMBRAL_TRABAJO_KM = 20   # un dia "trabajado" si recorre >= 20 km
 UMBRAL_PARADO_KM = 5     # con senal y < 5 km = vehiculo parado
 
