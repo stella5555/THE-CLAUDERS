@@ -41,6 +41,7 @@ vuelva difícil de revertir.
 | [`models/victor/`](models/victor/) | **Pipeline oficial**: variables de pagos y GPS sin fuga temporal, LightGBM, backtest walk-forward, explicaciones SHAP, motivos y acciones, prueba de estrés de reglas | Víctor |
 | [`models/victor/app/`](models/victor/app/) | **App Streamlit** para cobranzas: bandeja de alertas, ficha del contrato, agente redactor, simulador de cambio de regla e impacto | Víctor |
 | [`models/andres/`](models/andres/) | Modelo por cuota (Entregable 2) y **agente de cobranza con aprobación humana** (propone, una persona aprueba o rechaza, no envía mensajes) | Andrés |
+| [`models/leonardo/`](models/leonardo/) | **Verificación independiente** del modelo oficial con otro enfoque (Random Forest + regresión logística): coincide en el 92 % (Entregable 1) y el 89 % (Entregable 2) de los contratos y cuotas de prioridad alta. Incluye una app simple para cobranzas, la alerta "Conductor en apuros" y un asistente de IA que corre en local, sin enviar datos a terceros | Leonardo |
 | [`eval/`](eval/) | Protocolo de validación, métricas y **reglas de negocio parametrizadas** (`config.py`) | Equipo |
 | [`tests/`](tests/) | Tests, incluidos los guardas contra fuga temporal (`test_victor_leakage.py`) | Equipo |
 | [`ingest/`](ingest/) | Descarga del GPS desde la API y conversión a parquet | Equipo |
