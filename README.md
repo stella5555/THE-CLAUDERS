@@ -99,9 +99,11 @@ seleccionado. Sin clave, usa una plantilla determinista y la demo funciona igual
 
 ## Datos y privacidad (Ley 29733)
 
-Los datos de Millennium son **confidenciales y no están en este repositorio**: ni Excel, ni GPS, ni predicciones
-fila a fila. Todo resultado confidencial se escribe fuera del repo (`$OUTPUT_DIR`). Los documentos versionados solo
-contienen métricas agregadas. La app pública usa exclusivamente clientes ficticios.
+Los datos de Millennium son **confidenciales y no están en este repositorio**: ni el Excel ni el GPS. La única
+excepción es la carpeta [`predicciones/`](predicciones/) (`predicciones_contrato.csv` y `predicciones_cuota.csv`), que
+el reto pide incluir: solo tiene el código anonimizado del cliente, la fecha y la probabilidad. El resto de los
+resultados se escribe fuera del repo (`$OUTPUT_DIR`), los documentos versionados solo contienen métricas agregadas y la
+app pública usa exclusivamente clientes ficticios.
 
 ## Licencia
 
