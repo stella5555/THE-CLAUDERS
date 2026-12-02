@@ -345,6 +345,31 @@ def page_hallazgos() -> None:
         "probabilidades calibradas a la tasa base de entrenamiento (28.9%).")
 
 
+# ----------------------------------------------------------------------------- guided tour
+TOUR_MD = """
+**Del volante a la cuota** anticipa qué contratos llegarán a **7+ días de atraso en las próximas 2 semanas**
+y le dice a cobranzas **a quién llamar, por qué y qué hacer**. En el backtest con los datos reales captura
+**61 % de los atrasos llamando solo al 20 % de la cartera** (una regla basada solo en pagos captura 39 %).
+
+| Paso | Página (menú de la izquierda) | Qué mirar |
+|---|---|---|
+| 1 | **1. Bandeja de cobranza** (esta) | Contratos ordenados por riesgo, con nivel y tres motivos en español |
+| 2 | **2. Ficha del contrato** | Por qué el modelo lo marcó (SHAP), historial de cuotas y contexto GPS |
+| 3 | **3. Agente de cobranza** | El agente redacta la explicación y el mensaje de WhatsApp o de llamada. Una persona aprueba |
+| 4 | **4. Cambio de regla** | Mueve el umbral de días, el horizonte o el top %: el modelo se reentrena en segundos |
+| 5 | **5. Hallazgos** | La mora se vuelve "pegajosa" desde el día 4 de atraso |
+| 6 | **10. Impacto en cobranza** | Cuánto se recupera con tus propios supuestos de negocio |
+
+Elige un contrato en el selector **Contrato** (a la izquierda) y recorre las páginas 2 y 3 con él.
+Todos los clientes de esta demo son **ficticios**; ninguna acción se ejecuta sin revisión humana.
+"""
+
+
+def guided_tour() -> None:
+    with st.expander("🧭 Recorrido guiado de 2 minutos (empieza aquí)", expanded=True):
+        st.markdown(TOUR_MD)
+
+
 # ----------------------------------------------------------------------------- main
 def main() -> None:
     st.set_page_config(page_title="Asistente de cobranza (demo)", layout="wide", page_icon=None)
@@ -368,6 +393,7 @@ def main() -> None:
 
     page, code = st.session_state["page"], st.session_state["selected"]
     if page == PAGES[0]:
+        guided_tour()
         page_bandeja(p)
     elif page == PAGES[1]:
         page_ficha(p, code)
