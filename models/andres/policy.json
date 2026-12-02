@@ -1,0 +1,14 @@
+{
+  "version": "2026-11-30",
+  "dias_antes_del_vencimiento": 2,
+  "max_motivos": 3,
+  "revision_humana": "Ninguna gestión se ejecuta sin la aprobación de una persona. No hay sanciones automáticas.",
+  "acciones": {
+    "cuota_abierta": {"canal": "llamada", "accion": "Llamar para acordar una fecha de pago de la cuota pendiente, antes de que venza la siguiente"},
+    "pago_parcial": {"canal": "llamada", "accion": "Dar seguimiento al saldo pendiente y ofrecer un acuerdo de pago por partes"},
+    "atrasos_recientes": {"canal": "llamada", "accion": "Llamar antes del vencimiento para entender qué cambió y ofrecer reprogramar la fecha"},
+    "atrasos_repetidos": {"canal": "whatsapp", "accion": "Recordar antes del vencimiento y proponer pago por partes o una fecha que calce con sus ingresos"},
+    "inicia_tarde": {"canal": "whatsapp", "accion": "Enviar un recordatorio antes del vencimiento"},
+    "sin_atraso_visible": {"canal": "whatsapp", "accion": "Enviar un recordatorio amable antes del vencimiento"}
+  }
+}
