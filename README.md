@@ -6,6 +6,22 @@ Anticipamos qué contratos de leasing vehicular llegarán a **7 o más días de 
 y le damos a cobranzas, por cada alerta, un **motivo en lenguaje de negocio y una acción concreta**. Un agente de IA
 redacta la gestión, pero **ninguna acción sale sin aprobación humana**.
 
+![Licencia MIT](https://img.shields.io/badge/licencia-MIT-F2B705) ![Python 3.12](https://img.shields.io/badge/python-3.12-16263D) ![Recall top 20%](https://img.shields.io/badge/recall%40top20%25-0.61%20vs%200.39-3DBE7A) ![Revisión humana](https://img.shields.io/badge/IA-con%20aprobaci%C3%B3n%20humana-4C8DF6)
+
+**🌐 Página del proyecto:** https://stella5555.github.io/THE-CLAUDERS/ · **🧭 Demo en vivo (clientes ficticios):** https://the-clauders-l8wzsku7rjlzktmfohbkha.streamlit.app
+
+```mermaid
+flowchart LR
+    A[Historial de pagos] --> C[Modelo LightGBM<br/>sin fuga temporal]
+    B[GPS del vehículo<br/>como contexto] --> C
+    C --> D[Riesgo por contrato<br/>y por cuota]
+    D --> E[Motivo en español<br/>SHAP]
+    E --> F[Agente redacta<br/>WhatsApp o llamada]
+    F --> G{Gestor aprueba}
+    G -->|sí| H[Gestión preventiva]
+    G -->|no| I[Se descarta]
+```
+
 ## Resultados en 30 segundos
 
 | | Nuestro modelo | Regla de solo pagos | Techo posible |
