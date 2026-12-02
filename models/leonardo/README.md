@@ -66,6 +66,21 @@ streamlit run src/app_simple.py                             # http://localhost:8
 La app pide una contraseña de equipo: `scripts/guardar_clave_app.ps1` guarda solo su hash en `~/.millennium/`.
 `scripts/iniciar_prototipo.ps1` levanta Ollama, la app y un túnel de Cloudflare con contraseña.
 
+## Versión pública con datos de prueba
+
+Si el Excel real no está (por ejemplo en Streamlit Community Cloud), la app pasa sola a **modo prueba**: genera en
+~3 s datos **100 % ficticios** con `demo/generar_demo.py` (320 clientes inventados, cuotas, pagos y km por día con
+patrones parecidos a los reales), entrena los modelos con ellos y muestra un aviso arriba. Así el jurado puede usar
+la app completa sin que ningún dato de Millennium salga de las máquinas del equipo. El asistente de IA queda apagado
+en esa versión (corre en local con Ollama).
+
+```bash
+MILLENNIUM_DATOS_PRUEBA=1 streamlit run src/app_simple.py   # forzar el modo prueba aunque estén los datos reales
+```
+
+En Streamlit Community Cloud: *Main file path* = `models/leonardo/src/app_simple.py`, Python 3.12
+(las dependencias se leen de `src/requirements.txt`).
+
 ## Privacidad (Ley 29733)
 
 - Nada de datos, CSV, modelos entrenados ni claves en el repo. Las claves (contraseña, API key) viven en `~/.millennium/`.
