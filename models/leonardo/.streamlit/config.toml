@@ -1,0 +1,15 @@
+[server]
+headless = true
+port = 8501
+address = "127.0.0.1"      # solo local; el acceso externo es por el tunel
+enableXsrfProtection = true
+maxUploadSize = 5
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+
+[theme]
+primaryColor = "#1F3A5F"
