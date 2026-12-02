@@ -1,0 +1,28 @@
+# Tema visual de la demo pública (Streamlit Community Cloud lee este archivo desde la raíz del repo).
+# Mismos colores que la página de GitHub Pages (docs/index.html): azul noche + ámbar.
+# Solo apariencia: no cambia datos, modelo ni lógica de la app.
+
+[theme]
+base = "dark"
+primaryColor = "#F2B705"
+backgroundColor = "#0E1A2B"
+secondaryBackgroundColor = "#16263D"
+textColor = "#F4F6FA"
+linkColor = "#F2B705"
+font = "sans serif"
+baseRadius = "medium"
+borderColor = "#2A3B55"
+showWidgetBorder = true
+showSidebarBorder = true
+dataframeHeaderBackgroundColor = "#1C2F4A"
+dataframeBorderColor = "#2A3B55"
+
+[theme.sidebar]
+backgroundColor = "#0A1422"
+secondaryBackgroundColor = "#16263D"
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false
