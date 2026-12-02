@@ -154,8 +154,8 @@ def lista(tabla, cols_extra, clave, archivo):
     if MOVIL:
         tarjetas(tabla, cols_extra, clave)
     else:
-        st.dataframe(tabla, hide_index=True, width="stretch", height=520,
-                     column_config={"Riesgo": st.column_config.ProgressColumn("Riesgo", format="%.0f%%", min_value=0, max_value=1),
+        st.dataframe(tabla.assign(Riesgo=tabla.Riesgo * 100), hide_index=True, width="stretch", height=520,
+                     column_config={"Riesgo": st.column_config.ProgressColumn("Riesgo", format="%.0f%%", min_value=0, max_value=100),
                                     "¿Por qué?": st.column_config.TextColumn(width="large"),
                                     "Señales": st.column_config.TextColumn(width="medium")})
     st.caption(f"{len(tabla)} en esta vista, de mayor a menor riesgo.")
@@ -235,6 +235,11 @@ cli_col = p.index.to_series() if caso == E1 else p.cli
 p["apuros"] = cli_col.map(APUROS).values
 p["senales"] = p.apuros.fillna("")
 n_apuros = p.loc[p.apuros.notna()].index.size if caso == E1 else p[p.apuros.notna()].cli.nunique()
+# modo demo (video/capturas públicas): muestra alias C-### en lugar de los códigos reales
+DEMO = os.environ.get("MILLENNIUM_DEMO") == "1"
+_alias = {c: f"C-{i + 1:03d}" for i, c in enumerate(sorted(M.d.cli.unique()))}
+def al(c):
+    return _alias.get(c, c) if DEMO else c
 
 # ======================= ENTREGABLE 1: por cliente =======================
 if caso == E1:
@@ -274,13 +279,13 @@ with t1:
             v = v[v.fexp <= "2026-11-08"]
         elif semana.startswith("Vencen la"):
             v = v[v.fexp > "2026-11-08"]
-        tabla = pd.DataFrame({"#": v["rank"], "Cliente": v.cli, "Cuota": v.n, "Vence": v.fexp.map(fecha), "Llamar el": v.dia_contacto.map(fecha),
+        tabla = pd.DataFrame({"#": v["rank"], "Cliente": v.cli.map(al), "Cuota": v.n, "Vence": v.fexp.map(fecha), "Llamar el": v.dia_contacto.map(fecha),
                               "Riesgo": v.probabilidad, "Prioridad": v.prioridad,
                               "¿Por qué?": v.motivos.map(lambda m: " · ".join(m[:2]) if m else "—"),
                               "Señales": v.senales, "Qué hacer": v.que_hacer})
         lista(tabla, ["Vence", "Llamar el"], f"n_{caso}", "lista_cuotas.csv")
     else:
-        tabla = pd.DataFrame({"#": v["rank"], "Cliente": v.index, "Riesgo": v.probabilidad, "Prioridad": v.prioridad,
+        tabla = pd.DataFrame({"#": v["rank"], "Cliente": v.index.map(al), "Riesgo": v.probabilidad, "Prioridad": v.prioridad,
                               "¿Por qué?": v.motivos.map(lambda m: " · ".join(m[:2]) if m else "—"),
                               "Señales": v.senales, "Qué hacer": v.que_hacer})
         lista(tabla, [], f"n_{caso}", "lista_clientes.csv")
@@ -288,7 +293,7 @@ with t1:
 # ---------------- 2. cliente ----------------
 with t2:
     if caso == E1:
-        c = st.selectbox("Cliente", p.index.tolist(), format_func=lambda x: f"{x} · {p.loc[x, 'prioridad']}", key="c1")
+        c = st.selectbox("Cliente", p.index.tolist(), format_func=lambda x: f"{al(x)} · {p.loc[x, 'prioridad']}", key="c1")
         x = p.loc[c]
         with st.container(border=True):
             a, b = st.columns([1, 2])
@@ -298,7 +303,7 @@ with t2:
         ap = x.apuros
     else:
         clientes = p.drop_duplicates("cli").cli.tolist()
-        c = st.selectbox("Cliente", clientes, format_func=lambda x: f"{x} · {p[p.cli == x].prioridad.iloc[0]}", key="c2")
+        c = st.selectbox("Cliente", clientes, format_func=lambda x: f"{al(x)} · {p[p.cli == x].prioridad.iloc[0]}", key="c2")
         q = p[p.cli == c].sort_values("fexp")
         for col, (_, x) in zip(st.columns(len(q)), q.iterrows()):
             with col.container(border=True):
@@ -332,7 +337,7 @@ with t4:
     else:
         clave_chat = f"chat_{caso}"
         st.session_state.setdefault(clave_chat, [])
-        sug = (["¿A quién llamo primero hoy?", "Dame un resumen de la cartera", f"Explícame el cliente {p.index[0]}",
+        sug = (["¿A quién llamo primero hoy?", "Dame un resumen de la cartera", f"Explícame el cliente {al(p.index[0])}",
                 "¿Cuántos clientes tienen prioridad alta?"] if caso == E1 else
                ["¿A quién llamo primero esta semana?", "Arma la agenda con 2 gestores", "Dame un resumen de las cuotas",
                 "Redacta un WhatsApp para el cliente de mayor riesgo"])
@@ -359,6 +364,9 @@ with t4:
                         resp = ag.responder([{"role": m_["role"], "content": m_["content"]} for m_ in st.session_state[clave_chat]])
                     except Exception:
                         resp = "No pude responder ahora. Intenta de nuevo en un momento."
+                if DEMO:
+                    import re
+                    resp = re.sub(r"CLI\d+", lambda m_: al(m_.group(0)), resp)
                 st.markdown(resp)
             st.session_state[clave_chat].append({"role": "assistant", "content": resp})
         if st.session_state[clave_chat] and st.button("Borrar conversación", key=f"borrar_{caso}"):
